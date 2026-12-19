@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "desktop": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron electron/main.cjs\"",
-    "desktop:build": "npm run build && electron-builder --mac --arm64 --x64"
+    "desktop:build": "npm run build && electron-builder --mac --arm64 --x64 dmg zip --publish never",
+    "desktop:build:dir": "npm run build && electron-builder --mac --arm64 --dir --publish never",
+    "desktop:build:arm64": "npm run build && electron-builder --mac --arm64 dmg zip --publish never",
+    "desktop:build:x64": "npm run build && electron-builder --mac --x64 dmg zip --publish never"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
@@ -40,9 +43,43 @@
     "mac": {
       "category": "public.app-category.video",
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "icon": "build/icon.icns",
+    "dmg": {
+      "title": "剪映专业版安装器",
+      "backgroundColor": "#17181c",
+      "iconSize": 128,
+      "contents": [
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
       ]
     }
-  }
+  },
+  "description": "Mac 专业版剪辑工作台，基于 Electron + React + TypeScript",
+  "author": "velbentZ"
 }
