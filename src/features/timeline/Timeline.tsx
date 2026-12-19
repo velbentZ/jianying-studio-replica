@@ -41,7 +41,7 @@ export function Timeline({
   onTrackToggle,
 }: TimelineProps) {
   const [zoom, setZoom] = useState(clamp(initialZoom, MIN_ZOOM, MAX_ZOOM));
-  const [dragState, setDragState] = useState<{ clip: TimelineClip; track: TimelineTrack; originX: number; start: number } | null>(null);
+  const [dragState, setDragState] = useState<{ clip: TimelineClip; track: TimelineTrack; originX: number; start: number; currentStart: number } | null>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
   const pxPerSecond = 76 * zoom;
   const canvasWidth = Math.max(720, duration * pxPerSecond);
@@ -68,17 +68,27 @@ export function Timeline({
     if (!dragState) return;
     const delta = (event.clientX - dragState.originX) / pxPerSecond;
     const nextStart = clamp(dragState.start + delta, 0, Math.max(0, duration - dragState.clip.duration));
-    onClipChange?.({ ...dragState.clip, start: nextStart }, dragState.track);
+    // Keep the drag preview local. The parent receives one committed change on pointerup,
+    // so a single drag creates one undo entry instead of one entry per pointer event.
+    setDragState((current) => current ? { ...current, currentStart: nextStart } : current);
   }, [dragState, duration, onClipChange, pxPerSecond]);
 
-  const handlePointerUp = useCallback(() => setDragState(null), []);
+  const handlePointerUp = useCallback(() => {
+    if (!dragState) return;
+    if (Math.abs(dragState.currentStart - dragState.start) > 0.0001) {
+      onClipChange?.({ ...dragState.clip, start: dragState.currentStart }, dragState.track);
+    }
+    setDragState(null);
+  }, [dragState, onClipChange]);
+
+  const handlePointerCancel = useCallback(() => setDragState(null), []);
 
   return (
     <section
       className={`timeline ${className}`}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
     >
       <div className="timeline-toolbar">
         <div className="timeline-toolbar-title">时间线</div>
@@ -114,20 +124,25 @@ export function Timeline({
                 <div className="timeline-track-lane">
                   {track.clips.map((clip) => {
                     const isSelected = selectedClipId === clip.id;
+                    const isDragging = dragState?.clip.id === clip.id && dragState.track.id === track.id;
+                    const clipStart = isDragging ? dragState.currentStart : clip.start;
                     return (
                       <button
                         key={clip.id}
                         type="button"
                         className={`timeline-clip ${isSelected ? 'is-selected' : ''} ${clip.locked ? 'is-locked' : ''}`}
                         style={{
-                          left: clip.start * pxPerSecond,
+                          left: clipStart * pxPerSecond,
                           width: Math.max(22, clip.duration * pxPerSecond),
                           background: clip.color,
                         }}
                         onPointerDown={(event) => {
                           event.stopPropagation();
                           onClipSelect?.(clip, track);
-                          if (!clip.locked && !track.locked) setDragState({ clip, track, originX: event.clientX, start: clip.start });
+                          if (!clip.locked && !track.locked) {
+                            event.currentTarget.setPointerCapture?.(event.pointerId);
+                            setDragState({ clip, track, originX: event.clientX, start: clip.start, currentStart: clip.start });
+                          }
                         }}
                         onClick={(event) => event.stopPropagation()}
                         title={`${clip.name} · ${formatTime(clip.duration)}`}

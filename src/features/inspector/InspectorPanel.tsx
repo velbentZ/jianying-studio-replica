@@ -61,7 +61,12 @@ export function InspectorPanel({ value, selectedType, onChange, onReset }: Inspe
           <span className="inspector-panel__eyebrow">属性</span>
           <h2>{title}</h2>
         </div>
-        <button className="inspector-icon-button" title="重置属性" aria-label="重置属性" onClick={() => { setState(mergeState(defaultInspectorState, { type: state.type })); onReset?.(); }}>↺</button>
+        <button className="inspector-icon-button" title="重置属性" aria-label="重置属性" onClick={() => {
+          const next = mergeState(defaultInspectorState, { type: state.type, name: state.name })
+          setState(next)
+          onChange?.({ type: state.type, name: state.name, transform: next.transform, speed: next.speed, volume: next.volume, muted: next.muted, filter: next.filter, filterIntensity: next.filterIntensity, text: next.text, sticker: next.sticker }, next)
+          onReset?.()
+        }}>↺</button>
       </header>
       <div className="inspector-panel__body">
         <section className="inspector-section">

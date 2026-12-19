@@ -1,11 +1,20 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useVideoExporter } from './useVideoExporter'
 import type { ExportDialogProps } from './types'
 import './export.css'
 
 export function ExportDialog({ open, onClose, onExported, ...options }: ExportDialogProps) {
   const exporter = useVideoExporter(options)
-  useEffect(() => { if (exporter.status === 'complete' && exporter.blob) onExported?.(exporter.blob, `${options.projectName || '剪映项目'}.webm`) }, [exporter.status, exporter.blob, onExported, options.projectName])
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (open && !wasOpen.current) exporter.reset()
+    wasOpen.current = open
+  }, [exporter.reset, open])
+  useEffect(() => {
+    if (exporter.status !== 'complete' || !exporter.blob) return
+    const extension = exporter.settings.format === 'mp4' ? 'mp4' : 'webm'
+    onExported?.(exporter.blob, `${options.projectName || '剪映项目'}.${extension}`)
+  }, [exporter.blob, exporter.settings.format, exporter.status, onExported, options.projectName])
   if (!open) return null
   return <div className="export-dialog-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && onClose()}>
     <section className="export-dialog" role="dialog" aria-modal="true" aria-label="导出视频">

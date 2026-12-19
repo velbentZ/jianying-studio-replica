@@ -3,7 +3,10 @@ import type { AudioMixState, AudioWaveformProps } from './types'
 import './audio.css'
 
 const defaults: AudioMixState = { volume: 100, muted: false, speed: 1, fadeIn: 0, fadeOut: 0 }
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+const clamp = (value: number, min: number, max: number) => {
+  const safe = Number.isFinite(value) ? value : min
+  return Math.max(min, Math.min(max, safe))
+}
 
 function drawWaveform(canvas: HTMLCanvasElement, samples: Float32Array | null, progress: number) {
   const ratio = window.devicePixelRatio || 1
@@ -31,7 +34,12 @@ export function AudioWaveform({ src, duration = 0, currentTime = 0, value, onCha
   useEffect(() => { setSamples(null); setInternalDuration(duration); if (!src) return; const audio = new Audio(); audio.preload = 'metadata'; audio.src = src; audio.onloadedmetadata = () => setInternalDuration(audio.duration || duration); let cancelled = false
     void fetch(src).then(response => response.arrayBuffer()).then(buffer => new AudioContext().decodeAudioData(buffer)).then(decoded => { if (cancelled) return; const channel = decoded.getChannelData(0); const bins = 1800; const step = Math.max(1, Math.floor(channel.length / bins)); const next = new Float32Array(bins); for (let i = 0; i < bins; i += 1) { let peak = 0; for (let j = i * step; j < Math.min(channel.length, (i + 1) * step); j += 1) peak = Math.max(peak, Math.abs(channel[j])); next[i] = peak } setSamples(next) }).catch(() => undefined); return () => { cancelled = true; audio.src = '' } }, [src, duration])
   useEffect(() => { const canvas = canvasRef.current; if (!canvas) return; drawWaveform(canvas, samples, progress); const observer = new ResizeObserver(() => drawWaveform(canvas, samples, progress)); observer.observe(canvas); return () => observer.disconnect() }, [samples, progress])
-  useEffect(() => { const audio = audioRef.current; if (!audio) return; audio.volume = state.muted ? 0 : clamp(state.volume / 100, 0, 1); audio.playbackRate = state.speed }, [state.muted, state.speed, state.volume])
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.volume = state.muted ? 0 : clamp(Number(state.volume) / 100, 0, 1)
+    audio.playbackRate = clamp(Number(state.speed), 0.1, 4)
+  }, [state.muted, state.speed, state.volume])
   const patch = (next: Partial<AudioMixState>) => onChange?.({ ...state, ...next })
   const seekCanvas = (event: React.PointerEvent<HTMLCanvasElement>) => { const bounds = event.currentTarget.getBoundingClientRect(); onSeek?.(clamp((event.clientX - bounds.left) / bounds.width, 0, 1) * internalDuration) }
   return <section className={`audio-waveform ${className}`} aria-label="音频波形与混音">

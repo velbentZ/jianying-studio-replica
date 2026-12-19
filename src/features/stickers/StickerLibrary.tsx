@@ -19,9 +19,23 @@ export function StickerLibrary({ value, onChange, className = '', compact = fals
   const [custom, setCustom] = useState<StickerDefinition[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
   const items = useMemo(() => [...STICKER_CATALOG, ...custom].filter(item => (category === '全部' || item.category === category) && (!query.trim() || `${item.name}${item.tags?.join('') || ''}`.includes(query.trim()))), [category, custom, query])
-  const select = (stickerId: string) => onChange?.({ ...state, stickerId, enabled: true }, getSticker(stickerId) || custom.find(item => item.id === stickerId) || null)
+  const select = (stickerId: string) => {
+    const selected = getSticker(stickerId) || custom.find(item => item.id === stickerId) || null
+    onChange?.({ ...state, stickerId, enabled: true, customSticker: selected && selected.id.startsWith('custom-') ? { id: selected.id, name: selected.name, kind: selected.kind, content: selected.content } : undefined }, selected)
+  }
   const update = (patch: Partial<StickerState>) => onChange?.({ ...state, ...patch }, getSticker(state.stickerId) || custom.find(item => item.id === state.stickerId) || null)
-  const onUpload = (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const sticker: StickerDefinition = { id: `custom-${Date.now()}`, name: file.name, category: '自定义', kind: 'image', content: URL.createObjectURL(file), tags: ['导入'] }; setCustom(items => [...items, sticker]); select(sticker.id); event.target.value = '' }
+  const onUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const sticker: StickerDefinition = { id: `custom-${Date.now()}`, name: file.name, category: '自定义', kind: 'image', content: typeof reader.result === 'string' ? reader.result : '', tags: ['导入'] }
+      setCustom(items => [...items, sticker])
+      onChange?.({ ...state, stickerId: sticker.id, enabled: true, customSticker: { id: sticker.id, name: sticker.name, kind: sticker.kind, content: sticker.content } }, sticker)
+    }
+    reader.readAsDataURL(file)
+    event.target.value = ''
+  }
   return <section className={`sticker-library ${compact ? 'sticker-library--compact' : ''} ${className}`} aria-label="贴纸库">
     <header className="sticker-library__header"><div><span>贴纸</span><h2>贴纸库</h2></div><div className="sticker-header-actions"><button type="button" onClick={() => fileRef.current?.click()}>＋ 导入</button><button type="button" className={state.enabled ? 'is-on' : ''} onClick={() => update({ enabled: !state.enabled })}>{state.enabled ? '已应用' : '已关闭'}</button></div><input ref={fileRef} hidden type="file" accept="image/*,.svg" onChange={onUpload} /></header>
     <div className="sticker-library__search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索贴纸" aria-label="搜索贴纸" /></div>

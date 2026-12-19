@@ -198,6 +198,8 @@ export function useEditorShortcuts<T extends ProjectState>(history: CommandHisto
     const onKeyDown = (event: KeyboardEvent) => {
       const modifier = event.metaKey || event.ctrlKey
       if (!modifier || event.altKey) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
       const key = event.key.toLowerCase()
       if (key === 'z') {
         event.preventDefault()

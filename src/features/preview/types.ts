@@ -19,5 +19,10 @@ export interface PreviewCanvasProps {
   onDurationChange?: (duration: number) => void;
   className?: string;
   autoPlay?: boolean;
+  isPlaying?: boolean;
+  muted?: boolean;
+  volume?: number;
+  playbackRate?: number;
+  visible?: boolean;
   effectStyle?: React.CSSProperties;
 }

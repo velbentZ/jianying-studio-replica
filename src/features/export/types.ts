@@ -16,13 +16,29 @@ export interface ExportSource {
   height?: number
   duration?: number
   filter?: string
+  volume?: number
+  muted?: boolean
+  fadeIn?: number
+  fadeOut?: number
+}
+
+/** A layer that can paint on top of the source frame during export. */
+export interface ExportOverlay {
+  id?: string
+  start?: number
+  end?: number
+  render: (frame: ExportFrameContext) => void
 }
 
 export interface ExportFrameContext {
   context: CanvasRenderingContext2D
   time: number
+  duration: number
+  frame: number
   width: number
   height: number
+  /** The loaded source element. This is useful for custom compositing hooks. */
+  source: HTMLVideoElement | HTMLImageElement | null
 }
 
 export interface ExportTransform {
@@ -36,10 +52,15 @@ export interface ExportTransform {
 export interface VideoExporterOptions {
   source?: ExportSource | null
   duration?: number
+  volume?: number
+  muted?: boolean
+  fadeIn?: number
+  fadeOut?: number
   projectName?: string
   defaultSettings?: Partial<ExportSettings>
   getTransform?: (time: number) => ExportTransform | undefined
   renderFrame?: (frame: ExportFrameContext) => void
+  overlays?: ExportOverlay[]
   transcoder?: import('./transcode').Mp4Transcoder
 }
 

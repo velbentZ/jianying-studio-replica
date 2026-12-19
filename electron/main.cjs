@@ -15,11 +15,11 @@ function createWindow() {
 function buildMenu() {
   const template = [
     { label: '剪映专业版', submenu: [{ role: 'about', label: '关于剪映专业版' }, { type: 'separator' }, { role: 'quit', label: '退出剪映专业版' }] },
-    { label: '文件', submenu: [{ label: '新建项目', accelerator: 'CmdOrCtrl+N', click: () => mainWindow?.webContents.send('menu-action', 'new-project') }, { label: '打开项目…', accelerator: 'CmdOrCtrl+O', click: () => mainWindow?.webContents.send('menu-action', 'open-project') }, { type: 'separator' }, { label: '导出视频…', accelerator: 'CmdOrCtrl+E', click: () => mainWindow?.webContents.send('menu-action', 'export') }] },
-    { label: '编辑', submenu: [{ role: 'undo', label: '撤销' }, { role: 'redo', label: '重做' }, { type: 'separator' }, { role: 'cut', label: '剪切' }, { role: 'copy', label: '复制' }, { role: 'paste', label: '粘贴' }] },
+    { label: '文件', submenu: [{ label: '新建项目', accelerator: 'CmdOrCtrl+N', click: () => mainWindow?.webContents.send('menu-action', 'new-project') }, { label: '打开项目…', accelerator: 'CmdOrCtrl+O', click: async () => { const result = await dialog.showOpenDialog(mainWindow, { properties: ['openFile'], filters: [{ name: '剪映项目', extensions: ['json'] }] }); if (!result.canceled && result.filePaths[0]) { const data = await fs.readFile(result.filePaths[0], 'utf8'); mainWindow?.webContents.send('menu-action', 'open-project', { path: result.filePaths[0], data }) } } }, { type: 'separator' }, { label: '导出视频…', accelerator: 'CmdOrCtrl+E', click: () => mainWindow?.webContents.send('menu-action', 'export') }] },
+    { label: '编辑', submenu: [{ label: '撤销', accelerator: 'CmdOrCtrl+Z', click: () => mainWindow?.webContents.send('menu-action', 'undo') }, { label: '重做', accelerator: 'Shift+CmdOrCtrl+Z', click: () => mainWindow?.webContents.send('menu-action', 'redo') }, { type: 'separator' }, { role: 'cut', label: '剪切' }, { role: 'copy', label: '复制' }, { role: 'paste', label: '粘贴' }] },
     { label: '视图', submenu: [{ role: 'toggleDevTools', label: '开发者工具' }, { role: 'reload', label: '重新加载' }, { role: 'togglefullscreen', label: '全屏' }] },
     { label: '窗口', submenu: [{ role: 'minimize', label: '最小化' }, { role: 'zoom', label: '缩放' }] },
-    { label: '帮助', submenu: [{ label: '剪映专业版帮助' }] },
+    { label: '帮助', submenu: [{ label: '剪映专业版帮助', click: () => mainWindow?.webContents.send('menu-action', 'help') }] },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
