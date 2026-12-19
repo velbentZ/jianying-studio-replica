@@ -25,6 +25,12 @@ export function useVideoExporter({ source, duration = 5, projectName = '剪映�
   const exportVideo = useCallback(async (override?: Partial<ExportSettings>) => {
     const active = { ...settings, ...override }
     setSettings(active); setProgress(0); setStatus('exporting'); setError(null); setBlob(null); cancelRef.current = false
+    if (!source?.src) {
+      setStatus('error'); setError('请先导入视频或图片素材，再开始导出。'); return null
+    }
+    if (active.format === 'mp4' && !transcoder) {
+      setStatus('error'); setError('当前环境没有加载 MP4 转码器。请选择 WebM，或在桌面版注入 ffmpeg.wasm。'); return null
+    }
     if (typeof MediaRecorder === 'undefined') {
       setStatus('error'); setError('当前浏览器不支持 MediaRecorder。'); return null
     }
@@ -97,8 +103,7 @@ export function useVideoExporter({ source, duration = 5, projectName = '剪映�
       if (cancelRef.current) { setStatus('idle'); setProgress(0); return null }
       let result = await complete
       if (active.format === 'mp4') {
-        if (!transcoder) { setStatus('error'); setError('当前环境没有加载 MP4 转码器。可先导出 WebM，或在桌面版注入 ffmpeg.wasm 转码器。'); return null }
-        setProgress(98); result = await transcoder.transcode(result, { filename: `${projectName || '剪映项目'}.webm`, onProgress: value => setProgress(Math.min(99, value)) })
+        setProgress(98); result = await transcoder!.transcode(result, { filename: `${projectName || '剪映项目'}.webm`, onProgress: value => setProgress(Math.min(99, value)) })
       }
       setBlob(result); setProgress(100); setStatus('complete'); return result
     } catch (cause) {

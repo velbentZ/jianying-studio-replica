@@ -16,3 +16,31 @@ export function maskToCss(mask?: MaskState): CSSProperties {
   const shape = mask.type === 'ellipse' || mask.type === 'radial' ? `ellipse(${Math.max(1, 50 + mask.expansion)}% ${Math.max(1, 50 + mask.expansion)}% at ${x}% ${y}%)` : `inset(${Math.max(0, 50 - mask.expansion)}% ${Math.max(0, 50 - mask.expansion)}% ${Math.max(0, 50 - mask.expansion)}% ${Math.max(0, 50 - mask.expansion)}% round ${feather}px)`
   return { clipPath: mask.invert ? `path('M0 0H100V100H0Z ${shape}')` : shape, transform: `rotate(${mask.rotation}deg)`, filter: feather ? `blur(${feather / 4}px)` : undefined }
 }
+
+function easingValue(value: number, easing: TransitionState['easing']) {
+  const t = Math.max(0, Math.min(1, value))
+  if (easing === 'ease-in') return t * t
+  if (easing === 'ease-out') return 1 - (1 - t) * (1 - t)
+  if (easing === 'ease-in-out') return t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+  return t
+}
+
+export function transitionProgress(state: TransitionState | undefined, elapsed: number) {
+  if (!state?.enabled || !state.transitionId) return 1
+  return easingValue(elapsed / Math.max(.05, state.duration), state.easing)
+}
+
+export function transitionToCss(state: TransitionState | undefined, elapsed: number): CSSProperties {
+  if (!state?.enabled || !state.transitionId) return {}
+  const p = transitionProgress(state, elapsed)
+  const id = state.transitionId
+  if (id === 'fade' || id === 'cross-dissolve') return { opacity: p }
+  if (id === 'push-left') return { opacity: p, transform: `translateX(${(1 - p) * 100}%)` }
+  if (id === 'push-up') return { opacity: p, transform: `translateY(${(1 - p) * 100}%)` }
+  if (id === 'zoom-in') return { opacity: p, transform: `scale(${.72 + p * .28})` }
+  if (id === 'zoom-out') return { opacity: p, transform: `scale(${1.28 - p * .28})` }
+  if (id === 'spin') return { opacity: p, transform: `rotate(${(1 - p) * 180}deg) scale(${.85 + p * .15})` }
+  if (id === 'wipe') return { clipPath: `inset(0 ${100 - p * 100}% 0 0)` }
+  if (id === 'radial-wipe') return { clipPath: `circle(${Math.max(1, p * 75)}% at 50% 50%)` }
+  return {}
+}
