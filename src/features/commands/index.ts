@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 /** A serializable snapshot of an editor project.
  *  Features are free to add their own fields; commands work on the whole value
@@ -177,8 +177,15 @@ export function loadProject<T extends ProjectState>(key: string, storage: Storag
 /** Connects a history instance to localStorage. Debounced writes avoid blocking drag interactions. */
 export function useProjectPersistence<T extends ProjectState>(history: CommandHistory<T>, key: string, delay = 350): void {
   const state = useCommandHistory(history).state
+  const hydrated = useRef(false)
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || hydrated.current) return
+    const saved = loadProject<T>(key)
+    if (saved) history.replaceState(saved)
+    hydrated.current = true
+  }, [history, key])
+  useEffect(() => {
+    if (typeof window === 'undefined' || !hydrated.current) return
     const timer = window.setTimeout(() => saveProject(key, state), delay)
     return () => window.clearTimeout(timer)
   }, [key, state, delay])
