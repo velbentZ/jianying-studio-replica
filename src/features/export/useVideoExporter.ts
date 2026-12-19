@@ -122,7 +122,14 @@ export function useVideoExporter({ source, duration, volume, muted, speed, fadeI
       }
       if (source.audioSrc && stream) {
         music = new Audio(source.audioSrc); music.crossOrigin = 'anonymous'; music.preload = 'auto'; music.loop = true; music.muted = false
-        await new Promise<void>(resolve => { music!.onloadedmetadata = () => resolve(); music!.onerror = () => resolve(); music!.load() })
+        await new Promise<void>(resolve => {
+          let settled = false
+          const finish = () => { if (settled) return; settled = true; resolve() }
+          music!.onloadedmetadata = finish
+          music!.onerror = finish
+          window.setTimeout(finish, 1200)
+          music!.load()
+        })
         music.playbackRate = Math.max(0.1, Math.min(4, Number(source.audioSpeed ?? 1) || 1))
         music.currentTime = 0
         await music.play().catch(() => undefined)
