@@ -12,9 +12,34 @@ export function defaultMaskState(): MaskState { return { type: 'none', feather: 
 export function maskToCss(mask?: MaskState): CSSProperties {
   if (!mask || mask.type === 'none') return {}
   const feather = Math.max(0, Math.min(50, mask.feather))
-  const x = 50 + mask.x; const y = 50 + mask.y
-  const shape = mask.type === 'ellipse' || mask.type === 'radial' ? `ellipse(${Math.max(1, 50 + mask.expansion)}% ${Math.max(1, 50 + mask.expansion)}% at ${x}% ${y}%)` : `inset(${Math.max(0, 50 - mask.expansion)}% ${Math.max(0, 50 - mask.expansion)}% ${Math.max(0, 50 - mask.expansion)}% ${Math.max(0, 50 - mask.expansion)}% round ${feather}px)`
-  return { clipPath: mask.invert ? `path('M0 0H100V100H0Z ${shape}')` : shape, transform: `rotate(${mask.rotation}deg)`, filter: feather ? `blur(${feather / 4}px)` : undefined }
+  const cx = 50 + mask.x
+  const cy = 50 + mask.y
+  const radius = Math.max(1, 50 + mask.expansion)
+  const blurDef = feather > 0 ? `<defs><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${(feather / 6).toFixed(2)}"/></filter></defs>` : ''
+  const filterAttr = feather > 0 ? ' filter="url(#b)"' : ''
+  const shapeFill = mask.invert ? 'black' : 'white'
+  let shapeEl = ''
+  if (mask.type === 'ellipse' || mask.type === 'radial') {
+    shapeEl = `<ellipse cx="${cx}" cy="${cy}" rx="${radius}" ry="${radius}" fill="${shapeFill}"${filterAttr}/>`
+  } else if (mask.type === 'linear') {
+    const split = Math.max(0, Math.min(100, cy + mask.expansion / 2))
+    shapeEl = `<rect x="-50" y="-50" width="200" height="${split + 50}" fill="${shapeFill}"${filterAttr}/>`
+  } else {
+    const size = Math.max(2, Math.min(100, 50 + mask.expansion) * 2)
+    shapeEl = `<rect x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${Math.min(20, feather / 2)}" fill="${shapeFill}"${filterAttr}/>`
+  }
+  const bg = mask.invert ? '<rect width="100" height="100" fill="white"/>' : ''
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">${blurDef}${bg}<g transform="rotate(${mask.rotation} ${cx} ${cy})">${shapeEl}</g></svg>`
+  const maskUrl = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
+  return {
+    maskImage: maskUrl,
+    WebkitMaskImage: maskUrl,
+    maskMode: 'luminance',
+    maskSize: '100% 100%',
+    WebkitMaskSize: '100% 100%',
+    maskRepeat: 'no-repeat',
+    WebkitMaskRepeat: 'no-repeat',
+  }
 }
 
 function easingValue(value: number, easing: TransitionState['easing']) {

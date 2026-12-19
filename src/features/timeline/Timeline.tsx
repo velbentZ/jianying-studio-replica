@@ -43,35 +43,36 @@ export function Timeline({
   const [zoom, setZoom] = useState(clamp(initialZoom, MIN_ZOOM, MAX_ZOOM));
   const [dragState, setDragState] = useState<{ clip: TimelineClip; track: TimelineTrack; originX: number; start: number; currentStart: number } | null>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const pxPerSecond = 76 * zoom;
-  const canvasWidth = Math.max(720, duration * pxPerSecond);
+  const canvasWidth = Math.max(720, safeDuration * pxPerSecond);
   const playheadLeft = LABEL_WIDTH + currentTime * pxPerSecond;
 
   const ticks = useMemo(() => {
     const spacing = zoom < 0.7 ? 10 : zoom < 1.2 ? 5 : 2;
-    const count = Math.ceil(duration / spacing);
+    const count = Math.min(2000, Math.ceil(safeDuration / spacing));
     return Array.from({ length: count + 1 }, (_, index) => ({
-      time: Math.min(duration, index * spacing),
+      time: Math.min(safeDuration, index * spacing),
       major: index % (zoom < 0.7 ? 2 : 1) === 0,
     }));
-  }, [duration, zoom]);
+  }, [safeDuration, zoom]);
 
   const seekFromPointer = useCallback((clientX: number) => {
     const container = rulerRef.current;
     const bounds = container?.getBoundingClientRect();
     if (!container || !bounds) return;
-    const time = clamp((clientX - bounds.left + container.scrollLeft - LABEL_WIDTH) / pxPerSecond, 0, duration);
+    const time = clamp((clientX - bounds.left + container.scrollLeft - LABEL_WIDTH) / pxPerSecond, 0, safeDuration);
     onCurrentTimeChange?.(time);
-  }, [duration, onCurrentTimeChange, pxPerSecond]);
+  }, [safeDuration, onCurrentTimeChange, pxPerSecond]);
 
   const handlePointerMove = useCallback((event: React.PointerEvent) => {
     if (!dragState) return;
     const delta = (event.clientX - dragState.originX) / pxPerSecond;
-    const nextStart = clamp(dragState.start + delta, 0, Math.max(0, duration - dragState.clip.duration));
+    const nextStart = clamp(dragState.start + delta, 0, Math.max(0, safeDuration - dragState.clip.duration));
     // Keep the drag preview local. The parent receives one committed change on pointerup,
     // so a single drag creates one undo entry instead of one entry per pointer event.
     setDragState((current) => current ? { ...current, currentStart: nextStart } : current);
-  }, [dragState, duration, onClipChange, pxPerSecond]);
+  }, [dragState, safeDuration, pxPerSecond]);
 
   const handlePointerUp = useCallback(() => {
     if (!dragState) return;

@@ -25,34 +25,51 @@ function formatDuration(seconds?: number) {
   return `${String(mins).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function getVideoThumbnail(file: File, url: string): Promise<{ thumbnailUrl?: string; duration?: number; width?: number; height?: number }> {
+function safeDuration(value?: number) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function getVideoThumbnail(_file: File, url: string): Promise<{ thumbnailUrl?: string; duration?: number; width?: number; height?: number }> {
   return new Promise((resolve) => {
     const video = document.createElement('video');
+    let settled = false;
+    const finish = (result: { thumbnailUrl?: string; duration?: number; width?: number; height?: number }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      video.onloadedmetadata = null;
+      video.onseeked = null;
+      video.onerror = null;
+      video.remove();
+      resolve(result);
+    };
+    const timer = window.setTimeout(() => {
+      finish({ duration: safeDuration(video.duration), width: video.videoWidth || undefined, height: video.videoHeight || undefined });
+    }, 2500);
     video.preload = 'metadata';
     video.muted = true;
     video.playsInline = true;
-    video.src = url;
     video.onloadedmetadata = () => {
-      const width = video.videoWidth;
-      const height = video.videoHeight;
-      const duration = video.duration;
-      video.currentTime = Math.min(0.1, Number.isFinite(duration) ? duration : 0.1);
+      const width = video.videoWidth || undefined;
+      const height = video.videoHeight || undefined;
+      const duration = safeDuration(video.duration);
       video.onseeked = () => {
         try {
+          if (!width || !height) { finish({ duration, width, height }); return; }
           const canvas = document.createElement('canvas');
           const ratio = Math.min(1, 320 / Math.max(1, width));
           canvas.width = Math.max(1, Math.round(width * ratio));
           canvas.height = Math.max(1, Math.round(height * ratio));
           canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-          resolve({ thumbnailUrl: canvas.toDataURL('image/jpeg', 0.82), duration, width, height });
+          finish({ thumbnailUrl: canvas.toDataURL('image/jpeg', 0.82), duration, width, height });
         } catch {
-          resolve({ duration, width, height });
-        } finally {
-          video.remove();
+          finish({ duration, width, height });
         }
       };
+      video.currentTime = Math.min(0.1, duration ?? 0.1);
     };
-    video.onerror = () => { video.remove(); resolve({}); };
+    video.onerror = () => finish({});
+    video.src = url;
   });
 }
 
@@ -70,9 +87,20 @@ function inspectFile(file: File, url: string): Promise<Partial<MediaItem>> {
   if (kind === 'audio') {
     return new Promise((resolve) => {
       const audio = document.createElement('audio');
+      let settled = false;
+      const finish = (result: Partial<MediaItem>) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        audio.onloadedmetadata = null;
+        audio.onerror = null;
+        audio.remove();
+        resolve(result);
+      };
+      const timer = window.setTimeout(() => finish({ duration: safeDuration(audio.duration) }), 2500);
       audio.preload = 'metadata';
-      audio.onloadedmetadata = () => { resolve({ duration: audio.duration }); audio.remove(); };
-      audio.onerror = () => { resolve({}); audio.remove(); };
+      audio.onloadedmetadata = () => finish({ duration: safeDuration(audio.duration) });
+      audio.onerror = () => finish({});
       audio.src = url;
     });
   }

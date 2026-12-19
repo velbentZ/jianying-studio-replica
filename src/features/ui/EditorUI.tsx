@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './editor-ui.css';
 
 export type ToolId = 'media' | 'audio' | 'text' | 'stickers' | 'effects' | 'transitions' | 'filters' | 'captions' | 'keyframes';
@@ -35,20 +35,61 @@ export interface EditorTopBarProps {
   onUndo?: () => void;
   onRedo?: () => void;
   onExport?: () => void;
+  onNewProject?: () => void;
+  onSaveProject?: () => void;
+  onHelp?: () => void;
+  onWindowClose?: () => void;
+  onWindowMinimize?: () => void;
+  onWindowMaximize?: () => void;
   onProjectNameChange?: (name: string) => void;
 }
 
-export function EditorTopBar({ projectName = '未命名项目', dirty = false, onBack, onUndo, onRedo, onExport, onProjectNameChange }: EditorTopBarProps) {
+export function EditorTopBar({ projectName = '未命名项目', dirty = false, onBack, onUndo, onRedo, onExport, onNewProject, onSaveProject, onHelp, onWindowClose, onWindowMinimize, onWindowMaximize, onProjectNameChange }: EditorTopBarProps) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(projectName);
+  const [openMenu, setOpenMenu] = useState<'file' | 'edit' | 'help' | null>(null);
+  useEffect(() => { if (!editing) setName(projectName); }, [editing, projectName]);
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = () => setOpenMenu(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [openMenu]);
   const saveName = () => { setEditing(false); onProjectNameChange?.(name.trim() || '未命名项目'); };
+  const toggleMenu = (key: 'file' | 'edit' | 'help') => (event: React.MouseEvent) => {
+    event.stopPropagation();
+    setOpenMenu(current => current === key ? null : key);
+  };
   return <header className="editor-topbar">
     <div className="mac-titlebar">
-      <div className="mac-window-controls" aria-label="窗口控制"><button className="mac-dot mac-dot--close" aria-label="关闭窗口" /><button className="mac-dot mac-dot--minimize" aria-label="最小化窗口" /><button className="mac-dot mac-dot--maximize" aria-label="最大化窗口" /></div>
+      <div className="mac-window-controls" aria-label="窗口控制"><button className="mac-dot mac-dot--close" aria-label="关闭窗口" onClick={onWindowClose} /><button className="mac-dot mac-dot--minimize" aria-label="最小化窗口" onClick={onWindowMinimize} /><button className="mac-dot mac-dot--maximize" aria-label="最大化窗口" onClick={onWindowMaximize} /></div>
       <span className="mac-app-title">剪映专业版</span>
       <span className="mac-document-state">{dirty ? '正在编辑' : '已保存到本机'}</span>
     </div>
-    <div className="mac-menu-row" role="menubar" aria-label="应用菜单"><button role="menuitem">文件</button><button role="menuitem">编辑</button><button role="menuitem">资源</button><button role="menuitem">视图</button><button role="menuitem">窗口</button><button role="menuitem">帮助</button><span className="mac-menu-spacer" /><span className="mac-workspace-label">专业剪辑工作区</span></div>
+    <div className="mac-menu-row" role="menubar" aria-label="应用菜单">
+      <div className="mac-menu-group">
+        <button role="menuitem" aria-expanded={openMenu === 'file'} onClick={toggleMenu('file')}>文件</button>
+        {openMenu === 'file' && <div className="mac-menu-dropdown" role="menu">
+          <button role="menuitem" onClick={() => { setOpenMenu(null); onNewProject?.(); }}>新建项目</button>
+          <button role="menuitem" onClick={() => { setOpenMenu(null); onSaveProject?.(); }}>保存项目…</button>
+          <button role="menuitem" onClick={() => { setOpenMenu(null); onExport?.(); }}>导出视频…</button>
+        </div>}
+      </div>
+      <div className="mac-menu-group">
+        <button role="menuitem" aria-expanded={openMenu === 'edit'} onClick={toggleMenu('edit')}>编辑</button>
+        {openMenu === 'edit' && <div className="mac-menu-dropdown" role="menu">
+          <button role="menuitem" disabled={!onUndo} onClick={() => { setOpenMenu(null); onUndo?.(); }}>撤销</button>
+          <button role="menuitem" disabled={!onRedo} onClick={() => { setOpenMenu(null); onRedo?.(); }}>重做</button>
+        </div>}
+      </div>
+      <div className="mac-menu-group">
+        <button role="menuitem" aria-expanded={openMenu === 'help'} onClick={toggleMenu('help')}>帮助</button>
+        {openMenu === 'help' && <div className="mac-menu-dropdown" role="menu">
+          <button role="menuitem" onClick={() => { setOpenMenu(null); onHelp?.(); }}>剪映专业版帮助</button>
+        </div>}
+      </div>
+      <span className="mac-menu-spacer" /><span className="mac-workspace-label">专业剪辑工作区</span>
+    </div>
     <div className="editor-topbar-main">
       <div className="topbar-left">
         <button className="icon-button ghost" title="返回项目列表" aria-label="返回首页" onClick={onBack}>‹</button>
@@ -56,8 +97,8 @@ export function EditorTopBar({ projectName = '未命名项目', dirty = false, o
         <span className="topbar-divider" />
         {editing ? <input autoFocus className="project-name-input" value={name} onChange={e => setName(e.target.value)} onBlur={saveName} onKeyDown={e => e.key === 'Enter' && saveName()} /> : <button className="project-name" onClick={() => setEditing(true)}>{name}<span className="edit-pencil">✎</span>{dirty && <i className="dirty-dot" />}</button>}
       </div>
-      <div className="topbar-center" aria-label="编辑历史"><button className="icon-button ghost" title="撤销" onClick={onUndo}>↶</button><button className="icon-button ghost" title="重做" onClick={onRedo}>↷</button></div>
-      <div className="topbar-right"><button className="collab-button"><span className="avatar-dot">A</span> 邀请协作</button><button className="export-button" onClick={onExport}>导出</button><button className="more-button" aria-label="更多">•••</button></div>
+      <div className="topbar-center" aria-label="编辑历史"><button className="icon-button ghost" title="撤销" disabled={!onUndo} onClick={onUndo}>↶</button><button className="icon-button ghost" title="重做" disabled={!onRedo} onClick={onRedo}>↷</button></div>
+      <div className="topbar-right"><button className="collab-button"><span className="avatar-dot">A</span> 邀请协作</button><button className="export-button" onClick={onExport}>导出</button><button className="more-button" aria-label="更多" onClick={onSaveProject} title="保存项目 JSON">•••</button></div>
     </div>
   </header>;
 }

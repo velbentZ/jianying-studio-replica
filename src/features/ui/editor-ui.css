@@ -31,3 +31,8 @@
 html[data-electron-desktop] .mac-window-controls { visibility: hidden; }
 html[data-electron-desktop] .mac-menu-row { display: none; }
 html[data-electron-desktop] .editor-topbar { height: 73px; flex-basis: 73px; }
+.mac-menu-group { position: relative; }
+.mac-menu-dropdown { position: absolute; top: 24px; left: 0; min-width: 140px; padding: 4px; border-radius: 6px; background: #26272c; border: 1px solid #3c3e47; box-shadow: 0 10px 26px rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 2px; z-index: 40; }
+.mac-menu-dropdown button { height: 26px; padding: 0 10px; text-align: left; border-radius: 4px; color: #e7e9ef; font-size: 12px; }
+.mac-menu-dropdown button:hover:not(:disabled) { background: #6c5ce7; color: #fff; }
+.mac-menu-dropdown button:disabled { opacity: .4; cursor: default; }

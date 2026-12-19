@@ -18,8 +18,16 @@ export interface ExportSource {
   filter?: string
   volume?: number
   muted?: boolean
+  speed?: number
   fadeIn?: number
   fadeOut?: number
+  audioSrc?: string
+  audioDuration?: number
+  audioVolume?: number
+  audioMuted?: boolean
+  audioSpeed?: number
+  audioFadeIn?: number
+  audioFadeOut?: number
 }
 
 /** A layer that can paint on top of the source frame during export. */
@@ -47,6 +55,11 @@ export interface ExportTransform {
   scale?: number
   rotation?: number
   opacity?: number
+  /** Normalized canvas translation used by transition compositing. */
+  translateX?: number
+  translateY?: number
+  scaleMultiplier?: number
+  rotationOffset?: number
 }
 
 export interface VideoExporterOptions {
@@ -54,6 +67,7 @@ export interface VideoExporterOptions {
   duration?: number
   volume?: number
   muted?: boolean
+  speed?: number
   fadeIn?: number
   fadeOut?: number
   projectName?: string

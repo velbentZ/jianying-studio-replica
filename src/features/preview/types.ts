@@ -21,6 +21,7 @@ export interface PreviewCanvasProps {
   autoPlay?: boolean;
   isPlaying?: boolean;
   muted?: boolean;
+  onMutedChange?: (muted: boolean) => void;
   volume?: number;
   playbackRate?: number;
   visible?: boolean;
