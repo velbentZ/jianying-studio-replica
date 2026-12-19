@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import './editor-ui.css';
 
-export type ToolId = 'media' | 'audio' | 'text' | 'stickers' | 'effects' | 'transitions' | 'filters' | 'captions';
+export type ToolId = 'media' | 'audio' | 'text' | 'stickers' | 'effects' | 'transitions' | 'filters' | 'captions' | 'keyframes';
 
 export interface ToolItem {
   id: ToolId;
@@ -25,6 +25,7 @@ export const defaultTools: ToolItem[] = [
   { id: 'transitions', label: '转场', icon: <Icon><path d="M4 7h15M15 4l4 3-4 3M20 17H5m4-3-4 3 4 3" /></Icon> },
   { id: 'filters', label: '滤镜', icon: <Icon><circle cx="12" cy="12" r="8" /><path d="M12 4v16M4 12h16" /></Icon> },
   { id: 'captions', label: '字幕', icon: <Icon><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 11h4M7 15h8M15 11h2" /></Icon> },
+  { id: 'keyframes', label: '关键帧', icon: <Icon><path d="M4 18 9 12l4 3 7-9" /><circle cx="4" cy="18" r="1.5" /><circle cx="9" cy="12" r="1.5" /><circle cx="13" cy="15" r="1.5" /><circle cx="20" cy="6" r="1.5" /></Icon> },
 ];
 
 export interface EditorTopBarProps {
@@ -42,24 +43,24 @@ export function EditorTopBar({ projectName = '未命名项目', dirty = false, o
   const [name, setName] = useState(projectName);
   const saveName = () => { setEditing(false); onProjectNameChange?.(name.trim() || '未命名项目'); };
   return <header className="editor-topbar">
-    <div className="topbar-left">
-      <button className="icon-button ghost" title="返回首页" aria-label="返回首页" onClick={onBack}>‹</button>
-      <span className="brand-mark">剪映</span>
-      <span className="topbar-divider" />
-      {editing ? <input autoFocus className="project-name-input" value={name} onChange={e => setName(e.target.value)} onBlur={saveName} onKeyDown={e => e.key === 'Enter' && saveName()} /> : <button className="project-name" onClick={() => setEditing(true)}>{name}<span className="edit-pencil">✎</span>{dirty && <i className="dirty-dot" />}</button>}
+    <div className="mac-titlebar">
+      <div className="mac-window-controls" aria-label="窗口控制"><button className="mac-dot mac-dot--close" aria-label="关闭窗口" /><button className="mac-dot mac-dot--minimize" aria-label="最小化窗口" /><button className="mac-dot mac-dot--maximize" aria-label="最大化窗口" /></div>
+      <span className="mac-app-title">剪映专业版</span>
+      <span className="mac-document-state">{dirty ? '正在编辑' : '已保存到本机'}</span>
     </div>
-    <div className="topbar-center" aria-label="编辑历史">
-      <button className="icon-button ghost" title="撤销" onClick={onUndo}>↶</button>
-      <button className="icon-button ghost" title="重做" onClick={onRedo}>↷</button>
-    </div>
-    <div className="topbar-right">
-      <button className="collab-button"><span className="avatar-dot">A</span> 邀请协作</button>
-      <button className="export-button" onClick={onExport}>导出</button>
-      <button className="more-button" aria-label="更多">•••</button>
+    <div className="mac-menu-row" role="menubar" aria-label="应用菜单"><button role="menuitem">文件</button><button role="menuitem">编辑</button><button role="menuitem">资源</button><button role="menuitem">视图</button><button role="menuitem">窗口</button><button role="menuitem">帮助</button><span className="mac-menu-spacer" /><span className="mac-workspace-label">专业剪辑工作区</span></div>
+    <div className="editor-topbar-main">
+      <div className="topbar-left">
+        <button className="icon-button ghost" title="返回项目列表" aria-label="返回首页" onClick={onBack}>‹</button>
+        <span className="brand-mark" aria-label="剪映">剪映</span>
+        <span className="topbar-divider" />
+        {editing ? <input autoFocus className="project-name-input" value={name} onChange={e => setName(e.target.value)} onBlur={saveName} onKeyDown={e => e.key === 'Enter' && saveName()} /> : <button className="project-name" onClick={() => setEditing(true)}>{name}<span className="edit-pencil">✎</span>{dirty && <i className="dirty-dot" />}</button>}
+      </div>
+      <div className="topbar-center" aria-label="编辑历史"><button className="icon-button ghost" title="撤销" onClick={onUndo}>↶</button><button className="icon-button ghost" title="重做" onClick={onRedo}>↷</button></div>
+      <div className="topbar-right"><button className="collab-button"><span className="avatar-dot">A</span> 邀请协作</button><button className="export-button" onClick={onExport}>导出</button><button className="more-button" aria-label="更多">•••</button></div>
     </div>
   </header>;
 }
-
 export interface ToolRailProps {
   activeTool?: ToolId;
   tools?: ToolItem[];

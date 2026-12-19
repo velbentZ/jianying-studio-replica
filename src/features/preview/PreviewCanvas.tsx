@@ -12,7 +12,7 @@ const formatTime = (value: number) => {
 };
 
 /** Reusable preview stage for video, still images, and generated frames. */
-export function PreviewCanvas({ media, currentTime, onTimeChange, onDurationChange, className = '', autoPlay = false }: PreviewCanvasProps) {
+export function PreviewCanvas({ media, currentTime, onTimeChange, onDurationChange, className = '', autoPlay = false, effectStyle }: PreviewCanvasProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(autoPlay);
@@ -110,8 +110,8 @@ export function PreviewCanvas({ media, currentTime, onTimeChange, onDurationChan
     <div className="preview-stage" ref={stageRef}>
       <div className="preview-checkerboard" />
       {media ? <div className={`preview-media-wrap ${fit}`}>
-        {isVideo ? <video ref={videoRef} src={media.src} style={mediaStyle} className="preview-media" playsInline preload="metadata" onLoadedMetadata={onLoadedMetadata} onTimeUpdate={onVideoTimeUpdate} onEnded={onVideoEnded} onError={() => setError('无法加载媒体文件')} />
-          : <img src={media.src} style={mediaStyle} className="preview-media" alt={media.name || '预览素材'} onError={() => setError('无法加载图片')} />}
+        {isVideo ? <video ref={videoRef} src={media.src} style={{ ...mediaStyle, ...effectStyle, ...(effectStyle?.transform ? { transform: `${mediaStyle.transform} ${effectStyle.transform}` } : {}) }} className="preview-media" playsInline preload="metadata" onLoadedMetadata={onLoadedMetadata} onTimeUpdate={onVideoTimeUpdate} onEnded={onVideoEnded} onError={() => setError('无法加载媒体文件')} />
+          : <img src={media.src} style={{ ...mediaStyle, ...effectStyle, ...(effectStyle?.transform ? { transform: `${mediaStyle.transform} ${effectStyle.transform}` } : {}) }} className="preview-media" alt={media.name || '预览素材'} onError={() => setError('无法加载图片')} />}
       </div> : <div className="preview-empty"><div className="preview-empty-icon">✦</div><p>将素材拖入时间线</p><span>或从左侧素材库选择一个文件</span></div>}
       {showSafeArea && <div className="preview-safe-area" aria-hidden="true"><span /><span /></div>}
       {error && <div className="preview-error">{error}</div>}

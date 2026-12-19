@@ -1,3 +1,5 @@
+import type React from 'react'
+
 export type PreviewFit = 'fit' | 'fill' | 'one-to-one';
 
 export interface PreviewMedia {
@@ -17,4 +19,5 @@ export interface PreviewCanvasProps {
   onDurationChange?: (duration: number) => void;
   className?: string;
   autoPlay?: boolean;
+  effectStyle?: React.CSSProperties;
 }
