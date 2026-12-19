@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MediaLibrary } from './features/media'
 import type { MediaItem } from './features/media/media.types'
 import { PreviewCanvas } from './features/preview'
@@ -52,6 +52,7 @@ function App() {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null)
   const [inspector, setInspector] = useState<InspectorState | undefined>()
   const [exportOpen, setExportOpen] = useState(false)
+  useEffect(() => window.jianyingDesktop?.onMenuAction?.(action => { if (action === 'export') setExportOpen(true); if (action === 'new-project') { setMedia([]); setSelectedMedia(null); setInspector(undefined); history.replaceState({ projectName: '未命名项目', currentTime: 0, selectedClipId: null, tracks: initialTracks, captions: [], effect: { effectId: null, intensity: 80, enabled: true }, keyframes: initialKeyframes }) } }), [])
   const duration = useMemo(() => Math.max(20, ...state.tracks.flatMap(track => track.clips.map(clip => clip.start + clip.duration))), [state.tracks])
   const selectedClip = state.tracks.flatMap(track => track.clips).find(clip => clip.id === state.selectedClipId)
   const animated = evaluateAt(state.keyframes, state.currentTime)
