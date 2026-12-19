@@ -40,6 +40,7 @@ export interface VideoExporterOptions {
   defaultSettings?: Partial<ExportSettings>
   getTransform?: (time: number) => ExportTransform | undefined
   renderFrame?: (frame: ExportFrameContext) => void
+  transcoder?: import('./transcode').Mp4Transcoder
 }
 
 export interface ExportDialogProps extends VideoExporterOptions {

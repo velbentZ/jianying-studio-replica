@@ -11,7 +11,7 @@ function mimeFor(format: ExportSettings['format']) {
 
 function extension(format: ExportSettings['format']) { return format === 'mp4' ? 'mp4' : 'webm' }
 
-export function useVideoExporter({ source, duration = 5, projectName = '剪映项目', defaultSettings, getTransform, renderFrame }: VideoExporterOptions = {}) {
+export function useVideoExporter({ source, duration = 5, projectName = '剪映项目', defaultSettings, getTransform, renderFrame, transcoder }: VideoExporterOptions = {}) {
   const [settings, setSettings] = useState<ExportSettings>({ format: 'webm', resolution: 'source', fps: 30, quality: 'high', ...defaultSettings })
   const [progress, setProgress] = useState(0)
   const [status, setStatus] = useState<'idle' | 'exporting' | 'complete' | 'error'>('idle')
@@ -25,9 +25,6 @@ export function useVideoExporter({ source, duration = 5, projectName = '剪映�
   const exportVideo = useCallback(async (override?: Partial<ExportSettings>) => {
     const active = { ...settings, ...override }
     setSettings(active); setProgress(0); setStatus('exporting'); setError(null); setBlob(null); cancelRef.current = false
-    if (active.format === 'mp4') {
-      setStatus('error'); setError('浏览器原生导出暂不支持 MP4，请选择 WebM；可在系统中转码为 MP4。'); return null
-    }
     if (typeof MediaRecorder === 'undefined') {
       setStatus('error'); setError('当前浏览器不支持 MediaRecorder。'); return null
     }
@@ -55,7 +52,7 @@ export function useVideoExporter({ source, duration = 5, projectName = '剪映�
       }
       const total = Math.max(0.25, duration || source?.duration || 5)
       const chunks: Blob[] = []
-      const recorder = new MediaRecorder(stream, { mimeType: mimeFor(active.format), videoBitsPerSecond: active.quality === 'high' ? 8_000_000 : active.quality === 'medium' ? 4_000_000 : 2_000_000 })
+      const recorder = new MediaRecorder(stream, { mimeType: mimeFor('webm'), videoBitsPerSecond: active.quality === 'high' ? 8_000_000 : active.quality === 'medium' ? 4_000_000 : 2_000_000 })
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
       const complete = new Promise<Blob>((resolve, reject) => {
         recorder.onerror = () => reject(new Error('视频录制失败'))
@@ -98,7 +95,11 @@ export function useVideoExporter({ source, duration = 5, projectName = '剪映�
       })
       if (recorder.state !== 'inactive') recorder.stop()
       if (cancelRef.current) { setStatus('idle'); setProgress(0); return null }
-      const result = await complete
+      let result = await complete
+      if (active.format === 'mp4') {
+        if (!transcoder) { setStatus('error'); setError('当前环境没有加载 MP4 转码器。可先导出 WebM，或在桌面版注入 ffmpeg.wasm 转码器。'); return null }
+        setProgress(98); result = await transcoder.transcode(result, { filename: `${projectName || '剪映项目'}.webm`, onProgress: value => setProgress(Math.min(99, value)) })
+      }
       setBlob(result); setProgress(100); setStatus('complete'); return result
     } catch (cause) {
       setStatus('error'); setError(cause instanceof Error ? cause.message : '导出失败'); return null
@@ -106,7 +107,7 @@ export function useVideoExporter({ source, duration = 5, projectName = '剪映�
       sourceStream?.getTracks().forEach(track => track.stop()); stream.getTracks().forEach(track => track.stop())
       if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute('src'); media.load() }
     }
-  }, [duration, getTransform, projectName, renderFrame, settings, source])
+  }, [duration, getTransform, projectName, renderFrame, settings, source, transcoder])
 
   const cancel = useCallback(() => { cancelRef.current = true }, [])
   const download = useCallback(() => {
