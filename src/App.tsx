@@ -17,7 +17,7 @@ import { AudioWaveform } from './features/audio'
 import type { AudioMixState } from './features/audio'
 import { TransitionBrowser, MaskEditor, maskToCss } from './features/transitions'
 import type { MaskState, TransitionState } from './features/transitions'
-import { StickerLibrary, stickerToCss } from './features/stickers'
+import { StickerLibrary, getSticker, stickerToCss } from './features/stickers'
 import type { StickerState } from './features/stickers'
 import { ColorGradingPanel, colorGradeToCss, defaultColorGrade } from './features/color-grading'
 import type { ColorGradeState } from './features/color-grading'
@@ -74,9 +74,10 @@ function App() {
   const animated = evaluateAt(state.keyframes, state.currentTime)
   const maskStyle = maskToCss(state.mask)
   const stickerStyle = stickerToCss(state.sticker)
+  const activeSticker = state.sticker.enabled ? getSticker(state.sticker.stickerId) : null
   const colorStyle = colorGradeToCss(state.colorGrade)
   const animationStyle = textAnimationStyle(state.textAnimation, state.currentTime)
-  const effectStyle = useMemo(() => ({ ...effectToCss(state.effect), ...colorStyle, ...maskStyle, ...stickerStyle, ...animationStyle, transform: `translate(${animated.x || 0}px, ${animated.y || 0}px) rotate(${animated.rotation || 0}deg) scale(${(animated.scale || 100) / 100})`, opacity: (animated.opacity ?? 100) / 100 }), [state.effect, state.mask, state.sticker, state.colorGrade, state.textAnimation, animated.x, animated.y, animated.rotation, animated.scale, animated.opacity])
+  const effectStyle = useMemo(() => ({ ...effectToCss(state.effect), ...colorStyle, ...maskStyle, ...animationStyle, transform: `translate(${animated.x || 0}px, ${animated.y || 0}px) rotate(${animated.rotation || 0}deg) scale(${(animated.scale || 100) / 100})`, opacity: (animated.opacity ?? 100) / 100 }), [state.effect, state.mask, state.sticker, state.colorGrade, state.textAnimation, animated.x, animated.y, animated.rotation, animated.scale, animated.opacity])
   const exportFilter = typeof effectStyle.filter === 'string' ? effectStyle.filter : undefined
   const renderExportFrame = ({ context, time, width, height }: { context: CanvasRenderingContext2D; time: number; width: number; height: number }) => {
     const active = state.captions.filter(cue => time >= cue.start && time <= cue.end)
@@ -117,7 +118,7 @@ function App() {
     <section className="workspace">
       <ToolRail activeTool={activeTool} onToolChange={setActiveTool} />
       <aside className="left-panel"><div className="panel-tabs"><button className={`panel-tab ${activeTool === 'media' ? 'active' : ''}`} onClick={() => setActiveTool('media')}>本地</button><button className="panel-tab">素材库</button><button className="panel-tab">品牌</button></div><div className="panel-content">{panel}</div></aside>
-      <section className="editor-stage"><div className="preview-stack"><PreviewCanvas media={selectedMedia && selectedMedia.kind !== 'audio' ? { id: selectedMedia.id, src: selectedMedia.url, type: selectedMedia.kind === 'image' ? 'image' : 'video', name: selectedMedia.name, duration: selectedMedia.duration } : null} currentTime={state.currentTime} onTimeChange={time => update({ currentTime: time }, '调整播放头')} effectStyle={effectStyle} />{activeCaptions.length > 0 && <div className="live-caption-layer" aria-label="当前字幕">{activeCaptions.map(cue => <span key={cue.id}>{cue.text}</span>)}</div>}{state.textAnimation.preset !== 'none' && animatedCaptionText && <div className="live-text-animation" style={textAnimationStyle(state.textAnimation, state.currentTime)}>{textAnimationText(animatedCaptionText, state.textAnimation, state.currentTime).text}</div>}</div></section>
+      <section className="editor-stage"><div className="preview-stack"><PreviewCanvas media={selectedMedia && selectedMedia.kind !== 'audio' ? { id: selectedMedia.id, src: selectedMedia.url, type: selectedMedia.kind === 'image' ? 'image' : 'video', name: selectedMedia.name, duration: selectedMedia.duration } : null} currentTime={state.currentTime} onTimeChange={time => update({ currentTime: time }, '调整播放头')} effectStyle={effectStyle} />{activeCaptions.length > 0 && <div className="live-caption-layer" aria-label="当前字幕">{activeCaptions.map(cue => <span key={cue.id}>{cue.text}</span>)}</div>}{state.textAnimation.preset !== 'none' && animatedCaptionText && <div className="live-text-animation" style={textAnimationStyle(state.textAnimation, state.currentTime)}>{textAnimationText(animatedCaptionText, state.textAnimation, state.currentTime).text}</div>}{activeSticker && <div className="live-sticker-layer" style={stickerStyle}>{activeSticker.kind === 'emoji' ? activeSticker.content : <img src={activeSticker.content} alt={activeSticker.name} />}</div>}</div></section>
       <aside className="inspector"><InspectorPanel selectedType={inspector?.type || (selectedClip ? 'video' : 'video')} value={inspector} onChange={updateInspector} /></aside>
     </section>
     <section className="timeline-area"><Timeline tracks={state.tracks} duration={duration} currentTime={state.currentTime} selectedClipId={state.selectedClipId} onCurrentTimeChange={time => update({ currentTime: time }, '调整播放头')} onClipSelect={(clip, track) => { update({ selectedClipId: clip.id }, '选择片段'); setInspector(inspectorForKind(track.kind, clip.name)) }} onClipChange={updateClip} onTrackToggle={toggleTrack} /></section>
