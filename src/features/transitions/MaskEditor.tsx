@@ -1,0 +1,10 @@
+import { useMemo } from 'react'
+import { defaultMaskState, maskToCss } from './types'
+import type { MaskEditorProps, MaskState, MaskType } from './types'
+import './transitions.css'
+const names: Array<[MaskType, string]> = [['none', '无蒙版'], ['rectangle', '矩形'], ['ellipse', '圆形'], ['linear', '线性'], ['radial', '径向']]
+export function MaskEditor({ value, onChange, className = '' }: MaskEditorProps) {
+  const state = value ?? defaultMaskState(); const update = (patch: Partial<MaskState>) => onChange?.({ ...state, ...patch }); const preview = useMemo(() => maskToCss(state), [state])
+  return <section className={`mask-editor ${className}`} aria-label="蒙版编辑器"><header><div><span>画面</span><h2>蒙版</h2></div><button type="button" onClick={() => onChange?.(defaultMaskState())}>重置</button></header><div className="mask-types">{names.map(([type, label]) => <button key={type} type="button" className={state.type === type ? 'is-active' : ''} onClick={() => update({ type })}>{label}</button>)}</div>{state.type !== 'none' && <div className="mask-controls"><label>羽化 <output>{state.feather}px</output><input type="range" min="0" max="50" value={state.feather} onChange={event => update({ feather: Number(event.target.value) })} /></label><label>扩展 <output>{state.expansion}</output><input type="range" min="-40" max="40" value={state.expansion} onChange={event => update({ expansion: Number(event.target.value) })} /></label><label>水平位置 <output>{state.x}</output><input type="range" min="-50" max="50" value={state.x} onChange={event => update({ x: Number(event.target.value) })} /></label><label>垂直位置 <output>{state.y}</output><input type="range" min="-50" max="50" value={state.y} onChange={event => update({ y: Number(event.target.value) })} /></label><label>旋转 <output>{state.rotation}°</output><input type="range" min="-180" max="180" value={state.rotation} onChange={event => update({ rotation: Number(event.target.value) })} /></label><button type="button" className={state.invert ? 'is-active' : ''} onClick={() => update({ invert: !state.invert })}>反转蒙版</button><div className="mask-preview"><span style={preview} /></div></div>}</section>
+}
+export default MaskEditor

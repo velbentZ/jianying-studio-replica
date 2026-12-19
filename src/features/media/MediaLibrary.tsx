@@ -79,6 +79,13 @@ function inspectFile(file: File, url: string): Promise<Partial<MediaItem>> {
   return Promise.resolve({});
 }
 
+function nativeResultToFile(item: { name: string; type: string; size: number; data: string }): File {
+  const binary = atob(item.data);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new File([bytes], item.name, { type: item.type, lastModified: Date.now() });
+}
+
 export function MediaLibrary({ items: controlledItems, onItemsChange, onSelect, className = '', compact = false }: MediaLibraryProps) {
   const [internalItems, setInternalItems] = useState<MediaItem[]>(controlledItems ?? []);
   const [dragging, setDragging] = useState(false);
@@ -134,11 +141,28 @@ export function MediaLibrary({ items: controlledItems, onItemsChange, onSelect, 
     if (event.dataTransfer.files) void addFiles(event.dataTransfer.files);
   };
 
+  const openNative = async () => {
+    const desktop = window.jianyingDesktop;
+    if (!desktop?.pickMedia || !desktop.readMediaFiles) {
+      inputRef.current?.click();
+      return;
+    }
+    setImporting(true);
+    try {
+      const paths = await desktop.pickMedia();
+      if (!paths.length) return;
+      const results = await desktop.readMediaFiles(paths);
+      await addFiles(results.map(nativeResultToFile));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <section className={`media-library ${compact ? 'media-library--compact' : ''} ${className}`}>
       <div className="media-library__header">
         <div><span className="media-library__eyebrow">素材库</span><h2>我的素材</h2></div>
-        <button className="media-library__add" type="button" onClick={() => inputRef.current?.click()} disabled={importing}>
+        <button className="media-library__add" type="button" onClick={() => void openNative()} disabled={importing}>
           <span aria-hidden="true">＋</span>{importing ? '导入中…' : '导入素材'}
         </button>
         <input ref={inputRef} hidden type="file" multiple accept={ACCEPT} onChange={onInput} />
@@ -151,7 +175,7 @@ export function MediaLibrary({ items: controlledItems, onItemsChange, onSelect, 
         onDrop={onDrop}
       >
         {items.length === 0 ? (
-          <button type="button" className="media-library__empty" onClick={() => inputRef.current?.click()}>
+          <button type="button" className="media-library__empty" onClick={() => void openNative()}>
             <span className="media-library__upload-icon" aria-hidden="true">↥</span>
             <strong>拖入视频、音频或图片</strong><span>或点击这里从电脑导入</span>
           </button>
@@ -167,7 +191,7 @@ export function MediaLibrary({ items: controlledItems, onItemsChange, onSelect, 
                 <span className="media-card__meta">{formatBytes(item.size)}{item.width ? ` · ${item.width}×${item.height}` : ''}</span>
               </button>
             ))}
-            <button type="button" className="media-card media-card--add" onClick={() => inputRef.current?.click()}>
+            <button type="button" className="media-card media-card--add" onClick={() => void openNative()}>
               <span>＋</span><small>继续导入</small>
             </button>
           </div>

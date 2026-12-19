@@ -21,3 +21,5 @@ button { border: 0; color: inherit; background: transparent; cursor: pointer; }
 .preview-stack > .preview-panel { flex: 1; min-width: 0; }
 .live-caption-layer { position: absolute; z-index: 4; left: 12%; right: 12%; bottom: 80px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .live-caption-layer span { max-width: 86%; padding: 7px 16px; border-radius: 5px; color: #fff; background: rgb(0 0 0 / 58%); font-size: clamp(14px, 1.5vw, 24px); font-weight: 600; line-height: 1.35; text-align: center; text-shadow: 0 1px 4px #000; }
+.tool-stack { display: flex; min-height: 0; flex-direction: column; overflow: auto; }
+.tool-stack > * { flex: 0 0 auto; min-height: 360px; }

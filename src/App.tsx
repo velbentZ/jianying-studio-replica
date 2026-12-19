@@ -13,6 +13,10 @@ import type { EffectState } from './features/effects'
 import { KeyframeEditor, evaluateAt } from './features/keyframes'
 import type { KeyframeTrack } from './features/keyframes'
 import { ExportDialog } from './features/export'
+import { AudioWaveform } from './features/audio'
+import type { AudioMixState } from './features/audio'
+import { TransitionBrowser, MaskEditor, maskToCss } from './features/transitions'
+import type { MaskState, TransitionState } from './features/transitions'
 import { createCommandHistory, exportProject, useCommandHistory, useEditorShortcuts, useProjectPersistence } from './features/commands'
 import { EditorTopBar, ToolRail } from './features/ui'
 import type { ToolId } from './features/ui'
@@ -25,6 +29,9 @@ type Project = {
   captions: CaptionCue[]
   effect: EffectState
   keyframes: KeyframeTrack[]
+  audio: AudioMixState
+  transition: TransitionState
+  mask: MaskState
 }
 
 const initialTracks: TimelineTrack[] = [
@@ -41,7 +48,7 @@ const initialKeyframes: KeyframeTrack[] = [
   { property: 'opacity', label: '不透明度', unit: '%', min: 0, max: 100, keyframes: [] },
 ]
 
-const history = createCommandHistory<Project>({ projectName: '未命名项目', currentTime: 0, selectedClipId: null, tracks: initialTracks, captions: [], effect: { effectId: null, intensity: 80, enabled: true }, keyframes: initialKeyframes })
+const history = createCommandHistory<Project>({ projectName: '未命名项目', currentTime: 0, selectedClipId: null, tracks: initialTracks, captions: [], effect: { effectId: null, intensity: 80, enabled: true }, keyframes: initialKeyframes, audio: { volume: 100, muted: false, speed: 1, fadeIn: 0, fadeOut: 0 }, transition: { transitionId: null, duration: 0.5, easing: 'ease-in-out', enabled: true }, mask: { type: 'none', feather: 0, expansion: 0, x: 0, y: 0, rotation: 0, invert: false } })
 
 function App() {
   const { state, canUndo, canRedo, undo, redo, setState } = useCommandHistory(history)
@@ -52,11 +59,12 @@ function App() {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null)
   const [inspector, setInspector] = useState<InspectorState | undefined>()
   const [exportOpen, setExportOpen] = useState(false)
-  useEffect(() => window.jianyingDesktop?.onMenuAction?.(action => { if (action === 'export') setExportOpen(true); if (action === 'new-project') { setMedia([]); setSelectedMedia(null); setInspector(undefined); history.replaceState({ projectName: '未命名项目', currentTime: 0, selectedClipId: null, tracks: initialTracks, captions: [], effect: { effectId: null, intensity: 80, enabled: true }, keyframes: initialKeyframes }) } }), [])
+  useEffect(() => window.jianyingDesktop?.onMenuAction?.(action => { if (action === 'export') setExportOpen(true); if (action === 'new-project') { setMedia([]); setSelectedMedia(null); setInspector(undefined); history.replaceState({ projectName: '未命名项目', currentTime: 0, selectedClipId: null, tracks: initialTracks, captions: [], effect: { effectId: null, intensity: 80, enabled: true }, keyframes: initialKeyframes, audio: { volume: 100, muted: false, speed: 1, fadeIn: 0, fadeOut: 0 }, transition: { transitionId: null, duration: 0.5, easing: 'ease-in-out', enabled: true }, mask: { type: 'none', feather: 0, expansion: 0, x: 0, y: 0, rotation: 0, invert: false } }) } }), [])
   const duration = useMemo(() => Math.max(20, ...state.tracks.flatMap(track => track.clips.map(clip => clip.start + clip.duration))), [state.tracks])
   const selectedClip = state.tracks.flatMap(track => track.clips).find(clip => clip.id === state.selectedClipId)
   const animated = evaluateAt(state.keyframes, state.currentTime)
-  const effectStyle = useMemo(() => ({ ...effectToCss(state.effect), transform: `translate(${animated.x || 0}px, ${animated.y || 0}px) rotate(${animated.rotation || 0}deg) scale(${(animated.scale || 100) / 100})`, opacity: (animated.opacity ?? 100) / 100 }), [state.effect, animated.x, animated.y, animated.rotation, animated.scale, animated.opacity])
+  const maskStyle = maskToCss(state.mask)
+  const effectStyle = useMemo(() => ({ ...effectToCss(state.effect), ...maskStyle, transform: `translate(${animated.x || 0}px, ${animated.y || 0}px) rotate(${animated.rotation || 0}deg) scale(${(animated.scale || 100) / 100})`, opacity: (animated.opacity ?? 100) / 100 }), [state.effect, state.mask, animated.x, animated.y, animated.rotation, animated.scale, animated.opacity])
   const exportFilter = typeof effectStyle.filter === 'string' ? effectStyle.filter : undefined
   const renderExportFrame = ({ context, time, width, height }: { context: CanvasRenderingContext2D; time: number; width: number; height: number }) => {
     const active = state.captions.filter(cue => time >= cue.start && time <= cue.end)
@@ -89,7 +97,7 @@ function App() {
     update({ captions, tracks }, '编辑字幕')
   }
   const activeCaptions = state.captions.filter(cue => state.currentTime >= cue.start && state.currentTime <= cue.end)
-  const panel = activeTool === 'captions' ? <CaptionEditor cues={state.captions} currentTime={state.currentTime} duration={duration} onChange={updateCaptions} onSeek={currentTime => update({ currentTime }, '定位字幕')} /> : activeTool === 'effects' || activeTool === 'filters' ? <EffectBrowser value={state.effect} onChange={effect => update({ effect }, '应用特效')} /> : activeTool === 'keyframes' ? <KeyframeEditor tracks={state.keyframes} currentTime={state.currentTime} duration={duration} onChange={keyframes => update({ keyframes }, '编辑关键帧')} onCurrentTimeChange={currentTime => update({ currentTime }, '定位关键帧')} /> : <MediaLibrary items={media} onItemsChange={setMedia} onSelect={selectMedia} compact />
+  const panel = activeTool === 'captions' ? <CaptionEditor cues={state.captions} currentTime={state.currentTime} duration={duration} onChange={updateCaptions} onSeek={currentTime => update({ currentTime }, '定位字幕')} /> : activeTool === 'effects' || activeTool === 'filters' ? <EffectBrowser value={state.effect} onChange={effect => update({ effect }, '应用特效')} /> : activeTool === 'transitions' ? <div className="tool-stack"><TransitionBrowser value={state.transition} onChange={transition => update({ transition }, '应用转场')} /><MaskEditor value={state.mask} onChange={mask => update({ mask }, '编辑蒙版')} /></div> : activeTool === 'keyframes' ? <KeyframeEditor tracks={state.keyframes} currentTime={state.currentTime} duration={duration} onChange={keyframes => update({ keyframes }, '编辑关键帧')} onCurrentTimeChange={currentTime => update({ currentTime }, '定位关键帧')} /> : activeTool === 'audio' ? <AudioWaveform src={selectedMedia?.kind === 'audio' ? selectedMedia.url : undefined} duration={selectedMedia?.duration || duration} currentTime={state.currentTime} value={state.audio} onChange={audio => update({ audio }, '调整混音')} onSeek={currentTime => update({ currentTime }, '定位音频')} /> : <MediaLibrary items={media} onItemsChange={setMedia} onSelect={selectMedia} compact />
 
   return <main className="studio-shell">
     <EditorTopBar projectName={state.projectName} dirty={state.currentTime > 0 || state.captions.length > 0 || state.effect.effectId !== null} onUndo={canUndo ? undo : undefined} onRedo={canRedo ? redo : undefined} onExport={() => setExportOpen(true)} onProjectNameChange={name => update({ projectName: name }, '重命名项目')} />

@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain } = require('electron')
 const path = require('node:path')
+const fs = require('node:fs/promises')
 
 const isDev = !app.isPackaged
 let mainWindow
@@ -27,6 +28,16 @@ app.whenReady().then(() => {
   ipcMain.handle('pick-media', async () => {
     const result = await dialog.showOpenDialog(mainWindow, { properties: ['openFile', 'multiSelections'], filters: [{ name: '媒体文件', extensions: ['mp4', 'mov', 'webm', 'm4v', 'mp3', 'wav', 'png', 'jpg', 'jpeg'] }] })
     return result.canceled ? [] : result.filePaths
+  })
+  ipcMain.handle('read-media-files', async (_event, paths) => {
+    const list = Array.isArray(paths) ? paths.filter((item) => typeof item === 'string') : []
+    const mimeByExtension = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/x-m4v', mp3: 'audio/mpeg', wav: 'audio/wav', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' }
+    return Promise.all(list.map(async (filePath) => {
+      const [buffer, stat] = await Promise.all([fs.readFile(filePath), fs.stat(filePath)])
+      const name = path.basename(filePath)
+      const extension = path.extname(name).slice(1).toLowerCase()
+      return { name, type: mimeByExtension[extension] || 'application/octet-stream', size: stat.size, data: buffer.toString('base64') }
+    }))
   })
   buildMenu(); createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })

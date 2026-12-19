@@ -22,7 +22,8 @@ export function createFfmpegTranscoder(ffmpeg: FfmpegRunner): Mp4Transcoder {
       const output = await ffmpeg.readFile(outputPath)
       await ffmpeg.deleteFile?.(inputPath)
       await ffmpeg.deleteFile?.(outputPath)
-      return new Blob([output.buffer as ArrayBuffer], { type: 'video/mp4' })
+      const bytes = Uint8Array.from(output)
+      return new Blob([bytes.buffer as ArrayBuffer], { type: 'video/mp4' })
     },
   }
 }
