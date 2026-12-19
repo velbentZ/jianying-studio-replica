@@ -2,6 +2,7 @@
   "name": "jianying-studio",
   "private": true,
   "version": "0.1.0",
+  "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite",

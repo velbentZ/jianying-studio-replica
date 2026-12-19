@@ -57,9 +57,10 @@ export function Timeline({
   }, [duration, zoom]);
 
   const seekFromPointer = useCallback((clientX: number) => {
-    const bounds = rulerRef.current?.getBoundingClientRect();
-    if (!bounds) return;
-    const time = clamp((clientX - bounds.left - LABEL_WIDTH) / pxPerSecond, 0, duration);
+    const container = rulerRef.current;
+    const bounds = container?.getBoundingClientRect();
+    if (!container || !bounds) return;
+    const time = clamp((clientX - bounds.left + container.scrollLeft - LABEL_WIDTH) / pxPerSecond, 0, duration);
     onCurrentTimeChange?.(time);
   }, [duration, onCurrentTimeChange, pxPerSecond]);
 
@@ -126,7 +127,7 @@ export function Timeline({
                         onPointerDown={(event) => {
                           event.stopPropagation();
                           onClipSelect?.(clip, track);
-                          if (!clip.locked) setDragState({ clip, track, originX: event.clientX, start: clip.start });
+                          if (!clip.locked && !track.locked) setDragState({ clip, track, originX: event.clientX, start: clip.start });
                         }}
                         onClick={(event) => event.stopPropagation()}
                         title={`${clip.name} · ${formatTime(clip.duration)}`}

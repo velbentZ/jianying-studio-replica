@@ -21,7 +21,8 @@ export function KeyframeEditor({ duration, currentTime, tracks, selectedProperty
   const selectedKeyframe = selectedTrack.keyframes.find((item) => Math.abs(item.time - currentTime) < 0.05)
   const [easing, setEasing] = useState<KeyframeEasing>(selectedKeyframe?.easing || 'linear')
   const position = duration ? clamp(currentTime / duration, 0, 1) * 100 : 0
-  const currentValue = useMemo(() => evaluateKeyframes(selectedTrack.keyframes, currentTime, selectedTrack.min === 0 ? 0 : selectedTrack.property === 'scale' ? 100 : 0), [selectedTrack, currentTime])
+  const defaultValueFor = (property: KeyframeProperty) => property === 'scale' || property === 'opacity' ? 100 : 0
+  const currentValue = useMemo(() => evaluateKeyframes(selectedTrack.keyframes, currentTime, defaultValueFor(selectedTrack.property)), [selectedTrack, currentTime])
 
   const emit = (nextTracks: KeyframeTrack[]) => onChange?.(nextTracks.map((track) => ({ ...track, keyframes: sortKeyframes(track.keyframes) })))
   const updateTrack = (property: KeyframeProperty, updater: (track: KeyframeTrack) => KeyframeTrack) => emit(rows.map((track) => track.property === property ? updater(track) : track))
@@ -51,7 +52,7 @@ export function KeyframeEditor({ duration, currentTime, tracks, selectedProperty
     <header className="keyframe-editor__header"><div><span className="keyframe-editor__eyebrow">动画</span><h2>关键帧</h2></div><div className="keyframe-editor__time">{formatTime(currentTime)} / {formatTime(duration)}</div></header>
     <div className="keyframe-editor__toolbar"><button type="button" className="keyframe-add" onClick={addOrUpdate}>＋ 添加关键帧</button><button type="button" className="keyframe-delete" onClick={removeSelected} disabled={!selectedKeyframe}>删除</button><label>缓动<select value={easing} onChange={(event) => { const next = event.target.value as KeyframeEasing; setEasing(next); if (selectedKeyframe) updateTrack(selectedTrack.property, track => ({ ...track, keyframes: track.keyframes.map(item => item.id === selectedKeyframe.id ? { ...item, easing: next } : item) })) }}><option value="linear">线性</option><option value="ease-in">缓入</option><option value="ease-out">缓出</option><option value="ease-in-out">缓入缓出</option></select></label></div>
     <div className="keyframe-editor__ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>{formatTime(duration)}</span></div>
-    <div className="keyframe-editor__rows">{rows.map((track) => { const value = evaluateKeyframes(track.keyframes, currentTime, track.property === 'scale' ? 100 : 0); return <div className={`keyframe-row ${selected === track.property ? 'is-selected' : ''}`} key={track.property}>
+    <div className="keyframe-editor__rows">{rows.map((track) => { const value = evaluateKeyframes(track.keyframes, currentTime, defaultValueFor(track.property)); return <div className={`keyframe-row ${selected === track.property ? 'is-selected' : ''}`} key={track.property}>
       <button type="button" className="keyframe-row__label" onClick={() => setSelected(track.property)}><span>{track.label}</span><b>{Math.round(value * 100) / 100}{track.unit || ''}</b></button>
       <div className="keyframe-row__track" onClick={clickTrack}>{track.keyframes.map((item) => <button type="button" key={item.id} className={`keyframe-dot ${Math.abs(item.time - currentTime) < 0.05 ? 'is-current' : ''}`} style={{ left: `${duration ? item.time / duration * 100 : 0}%` }} aria-label={`${track.label} ${formatTime(item.time)}`} onClick={(event) => { event.stopPropagation(); setSelected(track.property); onCurrentTimeChange?.(item.time); setEasing(item.easing || 'linear') }} />)}</div>
     </div> })}<div className="keyframe-playhead" style={{ left: `calc(170px + ${position}% * (100% - 170px) / 100)` }} /></div>

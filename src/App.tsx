@@ -77,7 +77,11 @@ function App() {
   const activeSticker = state.sticker.enabled ? getSticker(state.sticker.stickerId) : null
   const colorStyle = colorGradeToCss(state.colorGrade)
   const animationStyle = textAnimationStyle(state.textAnimation, state.currentTime)
-  const effectStyle = useMemo(() => ({ ...effectToCss(state.effect), ...colorStyle, ...maskStyle, ...animationStyle, transform: `translate(${animated.x || 0}px, ${animated.y || 0}px) rotate(${animated.rotation || 0}deg) scale(${(animated.scale || 100) / 100})`, opacity: (animated.opacity ?? 100) / 100 }), [state.effect, state.mask, state.sticker, state.colorGrade, state.textAnimation, animated.x, animated.y, animated.rotation, animated.scale, animated.opacity])
+  const effectStyle = useMemo(() => {
+    const effectCss = effectToCss(state.effect)
+    const mergedFilter = [effectCss.filter, colorStyle.filter].filter(Boolean).join(' ')
+    return { ...effectCss, ...colorStyle, ...(mergedFilter ? { filter: mergedFilter } : {}), ...maskStyle, ...animationStyle, transform: `translate(${animated.x || 0}px, ${animated.y || 0}px) rotate(${animated.rotation || 0}deg) scale(${(animated.scale || 100) / 100})`, opacity: (animated.opacity ?? 100) / 100 }
+  }, [state.effect, state.mask, state.sticker, state.colorGrade, state.textAnimation, animated.x, animated.y, animated.rotation, animated.scale, animated.opacity])
   const exportFilter = typeof effectStyle.filter === 'string' ? effectStyle.filter : undefined
   const renderExportFrame = ({ context, time, width, height }: { context: CanvasRenderingContext2D; time: number; width: number; height: number }) => {
     const active = state.captions.filter(cue => time >= cue.start && time <= cue.end)
@@ -87,7 +91,7 @@ function App() {
     context.restore()
   }
 
-  const update = (patch: Partial<Project>, label = '编辑项目') => setState({ ...state, ...patch }, label)
+  const update = (patch: Partial<Project>, label = '编辑项目') => setState({ ...history.getSnapshot(), ...patch }, label)
   const selectMedia = (item: MediaItem) => {
     setSelectedMedia(item)
     const existing = state.tracks.flatMap(track => track.clips).find(clip => clip.name === item.name)
