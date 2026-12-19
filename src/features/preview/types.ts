@@ -1,0 +1,20 @@
+export type PreviewFit = 'fit' | 'fill' | 'one-to-one';
+
+export interface PreviewMedia {
+  id?: string;
+  src: string;
+  type?: 'video' | 'image';
+  name?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+}
+
+export interface PreviewCanvasProps {
+  media?: PreviewMedia | null;
+  currentTime?: number;
+  onTimeChange?: (time: number) => void;
+  onDurationChange?: (duration: number) => void;
+  className?: string;
+  autoPlay?: boolean;
+}

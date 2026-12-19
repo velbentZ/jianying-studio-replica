@@ -1,0 +1,21 @@
+.media-library { color: #f5f7fb; min-width: 0; }
+.media-library__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.media-library__header h2 { margin: 2px 0 0; font-size: 16px; letter-spacing: -.01em; }
+.media-library__eyebrow { color: #8891a7; font-size: 11px; }
+.media-library__add { border: 0; border-radius: 7px; background: #ff4d67; color: white; font-weight: 600; padding: 8px 11px; cursor: pointer; }
+.media-library__add:disabled { opacity: .6; cursor: wait; }
+.media-library__dropzone { min-height: 160px; border: 1px dashed #363d50; border-radius: 10px; background: #171b25; transition: border-color .15s, background .15s; }
+.media-library__dropzone.is-dragging { border-color: #ff4d67; background: #211d29; }
+.media-library__empty { width: 100%; min-height: 160px; display: grid; place-items: center; align-content: center; gap: 6px; border: 0; color: #8891a7; background: transparent; cursor: pointer; }
+.media-library__empty strong { color: #e8ebf4; font-size: 13px; }
+.media-library__upload-icon { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 4px; border-radius: 50%; background: #2a3040; color: #ff6680; font-size: 22px; }
+.media-library__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; padding: 12px; }
+.media-card { display: grid; gap: 5px; min-width: 0; padding: 0; border: 0; color: inherit; text-align: left; background: transparent; cursor: pointer; }
+.media-card__preview { position: relative; display: grid; place-items: center; aspect-ratio: 16/10; overflow: hidden; border-radius: 6px; background: #252b39; color: #98a3b9; font-size: 25px; }
+.media-card__preview img { width: 100%; height: 100%; object-fit: cover; }
+.media-card__preview small { position: absolute; right: 4px; bottom: 4px; padding: 1px 4px; border-radius: 3px; background: rgb(10 12 17 / 72%); color: #fff; font-size: 10px; }
+.media-card__name { overflow: hidden; color: #e6e9f2; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.media-card__meta { color: #7e879d; font-size: 10px; white-space: nowrap; }
+.media-card--add { place-items: center; align-content: center; min-height: 102px; border: 1px dashed #40485a; border-radius: 6px; color: #9ba4b8; }
+.media-card--add span { font-size: 24px; color: #ff6680; }
+.media-card--add small { font-size: 11px; }

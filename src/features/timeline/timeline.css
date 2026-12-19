@@ -1,0 +1,37 @@
+.timeline {
+  --timeline-bg: #141518;
+  --timeline-border: #2a2c31;
+  --timeline-muted: #8b8e97;
+  position: relative;
+  min-height: 270px;
+  overflow: hidden;
+  border: 1px solid var(--timeline-border);
+  border-radius: 12px;
+  background: var(--timeline-bg);
+  color: #f4f5f7;
+  font-family: Inter, system-ui, sans-serif;
+  user-select: none;
+}
+.timeline .timeline-toolbar { height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--timeline-border); background: #191a1f; }
+.timeline .timeline-toolbar-title { font-size: 13px; font-weight: 650; letter-spacing: .02em; }
+.timeline .timeline-toolbar-actions { display: flex; align-items: center; gap: 8px; color: var(--timeline-muted); font-size: 11px; }
+.timeline .timeline-toolbar-actions button { width: 24px; height: 24px; border: 1px solid #383a42; border-radius: 6px; background: #24262c; color: #f5f5f6; cursor: pointer; }
+.timeline-duration { margin-left: 14px; color: #c7c8ce; font-variant-numeric: tabular-nums; }
+.timeline-scroll { overflow: auto; height: calc(100% - 42px); scrollbar-color: #373941 #17181b; }
+.timeline-canvas { min-width: 100%; position: relative; background: repeating-linear-gradient(to right, transparent 0, transparent 75px, rgba(255,255,255,.035) 76px), #121316; }
+.timeline-ruler { position: relative; height: 32px; border-bottom: 1px solid var(--timeline-border); background: #181a1e; }
+.timeline-ruler-label { position: absolute; left: 14px; top: 10px; color: #8d9099; font-size: 10px; font-variant-numeric: tabular-nums; }
+.timeline-tick { position: absolute; top: 0; height: 100%; border-left: 1px solid #292b31; pointer-events: none; }
+.timeline-tick.major { border-left-color: #41434c; }
+.timeline-tick span { position: absolute; top: 9px; left: 5px; color: #8d9099; white-space: nowrap; font-size: 10px; font-variant-numeric: tabular-nums; }
+.timeline-track { display: flex; border-bottom: 1px solid #24262b; }
+.timeline-track-label { position: sticky; left: 0; z-index: 3; flex: 0 0 156px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-right: 1px solid var(--timeline-border); background: #191b1f; }
+.timeline-kind { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; color: #fff; background: #5b61e8; font-size: 11px; font-weight: 700; }
+.timeline-kind-audio { background: #17a977; }.timeline-kind-text { background: #cf8051; }.timeline-kind-sticker { background: #b65fca; }.timeline-kind-effect { background: #668bb8; }
+.timeline-track-name { flex: 1; min-width: 0; overflow: hidden; color: #d7d9de; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-track-label button { padding: 0; border: 0; background: none; color: #7c7f89; cursor: pointer; font-size: 11px; }.timeline-track-label button.is-off { color: #42444b; }.timeline-track-label button.is-on { color: #e9ebf0; }
+.timeline-track-lane { position: relative; flex: 1; min-width: 0; height: 100%; }
+.timeline-clip { position: absolute; top: 8px; height: 38px; display: flex; align-items: center; gap: 5px; overflow: hidden; padding: 0 9px; border: 1px solid rgba(255,255,255,.11); border-radius: 6px; color: #fff; background: #5157d7; box-shadow: 0 2px 8px rgba(0,0,0,.18); cursor: grab; text-align: left; font-size: 11px; white-space: nowrap; }
+.timeline-clip:hover { filter: brightness(1.12); }.timeline-clip:active { cursor: grabbing; }.timeline-clip.is-selected { border-color: #cfd2ff; box-shadow: 0 0 0 2px rgba(142,147,255,.55), 0 3px 12px rgba(0,0,0,.3); }.timeline-clip.is-locked { cursor: default; opacity: .72; }
+.timeline-clip img { width: 27px; height: 27px; border-radius: 3px; object-fit: cover; }.timeline-clip span { overflow: hidden; text-overflow: ellipsis; }.timeline-clip em { margin-left: auto; color: rgba(255,255,255,.7); font-size: 9px; font-style: normal; }
+.timeline-playhead { position: absolute; z-index: 5; top: 0; bottom: 0; width: 1px; pointer-events: none; }.timeline-playhead-cap { position: absolute; top: 0; left: -5px; width: 11px; height: 8px; border-radius: 2px 2px 5px 5px; background: #ff4d70; }.timeline-playhead-line { position: absolute; top: 7px; bottom: 0; border-left: 1px solid #ff4d70; box-shadow: 0 0 7px rgba(255,77,112,.35); }
