@@ -104,6 +104,8 @@ function App() {
   const mediaRestoreWarning = useRef(false)
   const [inspector, setInspector] = useState<InspectorState | undefined>()
   const [exportOpen, setExportOpen] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const bgmAudioRef = useRef<HTMLAudioElement>(null)
   useEffect(() => {
     if (typeof window === 'undefined' || mediaHydrated.current) return
     mediaHydrated.current = true
@@ -164,7 +166,7 @@ function App() {
     const blob = new Blob([exportProject(current)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `${current.projectName || 'jianying-project'}.json`; link.click(); URL.revokeObjectURL(url)
   }
   const createNewProject = () => {
-    setMedia([]); selectedMediaIdRef.current = null; setSelectedMedia(null); setInspector(undefined)
+    setIsPlaying(false); setMedia([]); selectedMediaIdRef.current = null; setSelectedMedia(null); setInspector(undefined)
     history.replaceState({ projectName: '未命名项目', currentTime: 0, selectedClipId: null, tracks: initialTracks, captions: [], effect: { effectId: null, intensity: 80, enabled: true }, keyframes: initialKeyframes, audio: { volume: 100, muted: false, speed: 1, fadeIn: 0, fadeOut: 0 }, transition: { transitionId: null, duration: 0.5, easing: 'ease-in-out', enabled: true }, mask: { type: 'none', feather: 0, expansion: 0, x: 0, y: 0, rotation: 0, invert: false }, sticker: { stickerId: null, x: 0, y: 0, scale: 100, rotation: 0, opacity: 100, enabled: true }, colorGrade: defaultColorGrade, textAnimation: defaultTextAnimation })
   }
   const openHelp = () => window.open('https://www.capcut.cn/', '_blank', 'noopener,noreferrer')
@@ -193,7 +195,11 @@ function App() {
   const inspectorState = state.inspector || inspector
   const videoTrack = state.tracks.find(track => track.kind === 'video')
   const audioTrack = state.tracks.find(track => track.kind === 'audio')
-  const audioMedia = audioTrack?.clips.map(clip => media.find(item => item.name === clip.name && item.kind === 'audio')).find(Boolean)
+  const videoClip = videoTrack?.clips.find(clip => media.some(item => item.name === clip.name && item.kind !== 'audio')) || videoTrack?.clips[0]
+  const videoTrackMedia = videoTrack?.clips.map(clip => media.find(item => item.name === clip.name && item.kind !== 'audio')).find(Boolean)
+  const visualMedia = (selectedMedia && selectedMedia.kind !== 'audio') ? selectedMedia : (videoTrackMedia || null)
+  const audioClip = audioTrack?.clips.find(clip => media.some(item => item.name === clip.name && item.kind === 'audio'))
+  const audioMedia = audioClip ? media.find(item => item.name === audioClip.name && item.kind === 'audio') : (selectedMedia?.kind === 'audio' ? selectedMedia : undefined)
   const textTrack = state.tracks.find(track => track.kind === 'text')
   const videoTrackVisible = videoTrack?.visible !== false
   const textTrackVisible = textTrack?.visible !== false
@@ -234,9 +240,42 @@ function App() {
       return `${fn}(${scaled.toFixed(3)}${unit})`
     })
   }, [inspectorState])
-  const previewVolume = Math.max(0, Math.min(200, ((inspectorState?.volume ?? 100) * state.audio.volume) / 100))
-  const previewSpeed = Math.max(0.1, Math.min(4, (inspectorState?.speed ?? 1) * state.audio.speed))
-  const previewMuted = state.audio.muted || !!videoTrack?.muted || !!audioTrack?.muted || !!inspectorState?.muted
+  const videoInspector = videoClip ? state.clipInspectors?.[videoClip.id] : undefined
+  const audioInspector = audioClip ? state.clipInspectors?.[audioClip.id] : undefined
+  const activeVideoInspector = inspectorState?.type === 'video' ? inspectorState : videoInspector
+  const previewVolume = Math.max(0, Math.min(200, ((activeVideoInspector?.volume ?? 100) * state.audio.volume) / 100))
+  const previewSpeed = Math.max(0.1, Math.min(4, (activeVideoInspector?.speed ?? 1) * state.audio.speed))
+  const videoMuted = state.audio.muted || !!videoTrack?.muted || !!videoClip?.muted || !!activeVideoInspector?.muted
+  const bgmVolume = Math.max(0, Math.min(200, ((audioInspector?.volume ?? 100) * state.audio.volume) / 100))
+  const bgmMuted = state.audio.muted || !!audioTrack?.muted || !!audioClip?.muted || !!audioInspector?.muted || (inspectorState?.type === 'audio' && !!inspectorState.muted)
+  const previewMuted = (videoTrackVisible && visualMedia) ? videoMuted : bgmMuted
+  useEffect(() => { if (exportOpen) setIsPlaying(false) }, [exportOpen])
+  useEffect(() => {
+    const bgm = bgmAudioRef.current
+    if (!bgm || !audioMedia?.url) return
+    const clipStart = audioClip?.start ?? 0
+    const clipDur = audioClip?.duration ?? (typeof audioMedia.duration === 'number' && Number.isFinite(audioMedia.duration) ? audioMedia.duration : 0)
+    const localTime = state.currentTime - clipStart
+    const fadeIn = Math.max(0, state.audio.fadeIn || 0)
+    const fadeOut = Math.max(0, state.audio.fadeOut || 0)
+    const inGain = fadeIn > 0 ? Math.min(1, Math.max(0, localTime) / fadeIn) : 1
+    const outGain = fadeOut > 0 && clipDur > 0 ? Math.min(1, Math.max(0, (clipDur - localTime) / fadeOut)) : 1
+    bgm.muted = bgmMuted
+    bgm.volume = Math.max(0, Math.min(1, (bgmVolume / 100) * inGain * outGain))
+    bgm.playbackRate = Math.max(0.1, Math.min(4, Number(state.audio.speed) || 1))
+    const inRange = localTime >= 0 && (clipDur <= 0 || localTime < clipDur)
+    if (!isPlaying || !inRange) {
+      if (!bgm.paused) bgm.pause()
+      if (!isPlaying && localTime >= 0 && (!Number.isFinite(bgm.duration) || localTime <= bgm.duration) && Math.abs(bgm.currentTime - localTime) > 0.08) {
+        try { bgm.currentTime = localTime } catch { /* ignore unready seek */ }
+      }
+      return
+    }
+    if ((!Number.isFinite(bgm.duration) || localTime < bgm.duration) && Math.abs(bgm.currentTime - localTime) > 0.25) {
+      try { bgm.currentTime = localTime } catch { /* ignore unready seek */ }
+    }
+    if (bgm.paused) void bgm.play().catch(() => undefined)
+  }, [audioClip?.duration, audioClip?.start, audioMedia?.duration, audioMedia?.url, bgmMuted, bgmVolume, isPlaying, state.audio.fadeIn, state.audio.fadeOut, state.audio.speed, state.currentTime])
   const colorStyle = colorGradeToCss(state.colorGrade)
   const effectStyle = useMemo(() => {
     const effectCss = effectToCss(state.effect)
@@ -263,7 +302,9 @@ function App() {
     const active = textTrackVisible ? state.captions.filter(cue => time >= cue.start && time <= cue.end) : []
     const titleClip = textTrackVisible ? textTrack?.clips.find(clip => time >= clip.start && time <= clip.start + clip.duration) : undefined
     const textValue = textTrackVisible ? (active.map(cue => cue.text).join(' ') || (inspectorState?.type === 'text' ? inspectorState.text?.content : titleClip?.name) || '') : ''
-    const animatedText = textAnimationText(textValue, state.textAnimation, time).text
+    const textStart = active[0]?.start ?? titleClip?.start ?? 0
+    const textElapsed = Math.max(0, time - textStart)
+    const animatedText = textAnimationText(textValue, state.textAnimation, textElapsed).text
     const transition = transitionToCss(state.transition, time)
     context.save()
     if (typeof transition.opacity === 'number') {
@@ -303,7 +344,7 @@ function App() {
     }
     if (textValue) {
       const textState = inspectorState?.text
-      const animation = textAnimationStyle(state.textAnimation, time)
+      const animation = textAnimationStyle(state.textAnimation, textElapsed)
       context.globalAlpha = typeof animation.opacity === 'number' ? animation.opacity : 1
       context.font = `${textState?.italic ? 'italic ' : ''}${textState?.bold ? '700' : '600'} ${textState?.fontSize || 42}px ${textState?.fontFamily || '-apple-system, BlinkMacSystemFont, sans-serif'}`
       context.textAlign = textState?.align || 'center'; context.textBaseline = 'middle'
@@ -315,7 +356,7 @@ function App() {
         context.textAlign = 'left'
         let cursor = (width - metrics.width) / 2
         for (const [index, character] of [...animatedText].entries()) {
-          const style = textAnimationCharacterStyle(state.textAnimation, time, index, animatedText.length)
+          const style = textAnimationCharacterStyle(state.textAnimation, textElapsed, index, animatedText.length)
           const localAlpha = typeof style.opacity === 'number' ? style.opacity : 1
           const translateMatch = typeof style.transform === 'string' ? style.transform.match(/translateY\(([-.\d]+)/) : null
           const offset = translateMatch ? Number.parseFloat(translateMatch[1] || '0') : 0
@@ -386,14 +427,17 @@ function App() {
     if (nextMuted) {
       update({ audio: { ...state.audio, muted: true } }, '静音')
     } else {
-      const nextTracks = state.tracks.map(track => (track.kind === 'video' || track.kind === 'audio') ? { ...track, muted: false } : track)
+      const nextTracks = state.tracks.map(track => (track.kind === 'video' || track.kind === 'audio') ? { ...track, muted: false, clips: track.clips.map(clip => ({ ...clip, muted: false })) } : track)
       const nextInspector = inspectorState ? { ...inspectorState, muted: false } : undefined
+      const nextClipInspectors = state.clipInspectors
+        ? Object.fromEntries(Object.entries(state.clipInspectors).map(([id, item]) => [id, { ...item, muted: false }]))
+        : undefined
       if (nextInspector) setInspector(nextInspector)
       update({
         audio: { ...state.audio, muted: false },
         tracks: nextTracks,
         inspector: nextInspector,
-        clipInspectors: state.selectedClipId && nextInspector ? { ...(state.clipInspectors || {}), [state.selectedClipId]: nextInspector } : state.clipInspectors,
+        clipInspectors: state.selectedClipId && nextInspector ? { ...(nextClipInspectors || {}), [state.selectedClipId]: nextInspector } : nextClipInspectors,
       }, '取消静音')
     }
   }
@@ -407,18 +451,21 @@ function App() {
   const animatedCaptionText = textTrackVisible
     ? (activeCaptions.map(cue => cue.text).join(' ') || (inspectorState?.type === 'text' ? inspectorState.text?.content || '' : ''))
     : ''
-  const panel = activeTool === 'captions' ? <CaptionEditor cues={state.captions} currentTime={state.currentTime} duration={duration} onChange={updateCaptions} onSeek={currentTime => updateEphemeral({ currentTime })} /> : activeTool === 'effects' ? <EffectBrowser value={state.effect} onChange={effect => update({ effect }, '应用特效')} /> : activeTool === 'filters' ? <ColorGradingPanel value={state.colorGrade} onChange={colorGrade => update({ colorGrade }, '调整调色')} /> : activeTool === 'stickers' ? <StickerLibrary value={state.sticker} onChange={sticker => update({ sticker }, '编辑贴纸')} /> : activeTool === 'text' ? <TextAnimationPanel value={state.textAnimation} onChange={textAnimation => update({ textAnimation }, '编辑文本动画')} /> : activeTool === 'transitions' ? <div className="tool-stack"><TransitionBrowser value={state.transition} onChange={transition => update({ transition }, '应用转场')} /><MaskEditor value={state.mask} onChange={mask => update({ mask }, '编辑蒙版')} /></div> : activeTool === 'keyframes' ? <KeyframeEditor tracks={state.keyframes} currentTime={state.currentTime} duration={duration} onChange={keyframes => update({ keyframes }, '编辑关键帧')} onCurrentTimeChange={currentTime => updateEphemeral({ currentTime })} /> : activeTool === 'audio' ? <AudioWaveform src={audioMedia?.url || (selectedMedia?.kind === 'audio' ? selectedMedia.url : undefined)} duration={audioMedia?.duration || selectedMedia?.duration || duration} currentTime={state.currentTime} value={state.audio} onChange={audio => update({ audio }, '调整混音')} onSeek={currentTime => updateEphemeral({ currentTime })} /> : <><MediaLibrary items={media} onItemsChange={setMedia} onSelect={selectMedia} compact />{mediaPersistenceStatus && <div className="media-persistence-status" role="status">{mediaPersistenceStatus}</div>}</>
+  const previewTextStart = activeCaptions[0]?.start ?? (inspectorState?.type === 'text' ? (selectedClip?.start ?? 0) : 0)
+  const previewTextElapsed = Math.max(0, state.currentTime - previewTextStart)
+  const panel = activeTool === 'captions' ? <CaptionEditor cues={state.captions} currentTime={state.currentTime} duration={duration} onChange={updateCaptions} onSeek={currentTime => updateEphemeral({ currentTime })} /> : activeTool === 'effects' ? <EffectBrowser value={state.effect} onChange={effect => update({ effect }, '应用特效')} /> : activeTool === 'filters' ? <ColorGradingPanel value={state.colorGrade} onChange={colorGrade => update({ colorGrade }, '调整调色')} /> : activeTool === 'stickers' ? <StickerLibrary value={state.sticker} onChange={sticker => update({ sticker }, '编辑贴纸')} /> : activeTool === 'text' ? <TextAnimationPanel value={state.textAnimation} onChange={textAnimation => update({ textAnimation }, '编辑文本动画')} /> : activeTool === 'transitions' ? <div className="tool-stack"><TransitionBrowser value={state.transition} onChange={transition => update({ transition }, '应用转场')} /><MaskEditor value={state.mask} onChange={mask => update({ mask }, '编辑蒙版')} /></div> : activeTool === 'keyframes' ? <KeyframeEditor tracks={state.keyframes} currentTime={state.currentTime} duration={duration} onChange={keyframes => update({ keyframes }, '编辑关键帧')} onCurrentTimeChange={currentTime => updateEphemeral({ currentTime })} /> : activeTool === 'audio' ? <AudioWaveform src={audioMedia?.url || (selectedMedia?.kind === 'audio' ? selectedMedia.url : undefined)} duration={audioMedia?.duration || selectedMedia?.duration || duration} currentTime={state.currentTime} isPlaying={isPlaying} onPlayingChange={setIsPlaying} value={state.audio} onChange={audio => update({ audio }, '调整混音')} onSeek={currentTime => updateEphemeral({ currentTime })} /> : <><MediaLibrary items={media} onItemsChange={setMedia} onSelect={selectMedia} compact />{mediaPersistenceStatus && <div className="media-persistence-status" role="status">{mediaPersistenceStatus}</div>}</>
 
   return <main className="studio-shell">
     <EditorTopBar projectName={state.projectName} dirty={state.currentTime > 0 || state.captions.length > 0 || state.effect.effectId !== null} onUndo={canUndo ? undo : undefined} onRedo={canRedo ? redo : undefined} onExport={() => setExportOpen(true)} onNewProject={createNewProject} onSaveProject={exportProjectFile} onHelp={openHelp} onWindowClose={() => window.jianyingDesktop?.windowControl?.('close')} onWindowMinimize={() => window.jianyingDesktop?.windowControl?.('minimize')} onWindowMaximize={() => window.jianyingDesktop?.windowControl?.('maximize')} onProjectNameChange={name => update({ projectName: name }, '重命名项目')} />
     <section className="workspace">
       <ToolRail activeTool={activeTool} onToolChange={setActiveTool} />
       <aside className="left-panel"><div className="panel-tabs"><button className={`panel-tab ${activeTool === 'media' ? 'active' : ''}`} onClick={() => setActiveTool('media')}>本地</button><button className="panel-tab">素材库</button><button className="panel-tab">品牌</button></div><div className="panel-content">{panel}</div></aside>
-      <section className="editor-stage"><div className="preview-stack"><PreviewCanvas media={videoTrackVisible && selectedMedia && selectedMedia.kind !== 'audio' ? { id: selectedMedia.id, src: selectedMedia.url, type: selectedMedia.kind === 'image' ? 'image' : 'video', name: selectedMedia.name, duration: selectedMedia.duration } : null} currentTime={state.currentTime} onTimeChange={time => updateEphemeral({ currentTime: time })} volume={previewVolume} muted={previewMuted} onMutedChange={togglePreviewMuted} playbackRate={previewSpeed} effectStyle={effectStyle} />{activeCaptions.length > 0 && !hasActiveTextAnim && <div className="live-caption-layer" aria-label="当前字幕">{activeCaptions.map(cue => <span key={cue.id}>{cue.text}</span>)}</div>}{(hasActiveTextAnim || inspectorState?.type === 'text') && animatedCaptionText && <div className="live-text-animation" style={{ ...(hasActiveTextAnim ? textAnimationStyle(state.textAnimation, state.currentTime) : {}), color: inspectorState?.text?.color, fontSize: inspectorState?.text?.fontSize, fontFamily: inspectorState?.text?.fontFamily, fontWeight: inspectorState?.text?.bold ? 700 : 400, fontStyle: inspectorState?.text?.italic ? 'italic' : 'normal', textAlign: inspectorState?.text?.align }}>{hasActiveTextAnim && state.textAnimation.preset === 'char-stagger' ? [...animatedCaptionText].map((character, index) => <span key={`${character}-${index}`} style={textAnimationCharacterStyle(state.textAnimation, state.currentTime, index, animatedCaptionText.length)}>{character}</span>) : (hasActiveTextAnim ? textAnimationText(animatedCaptionText, state.textAnimation, state.currentTime).text : animatedCaptionText)}</div>}{activeSticker && <div className="live-sticker-layer" style={stickerStyle}>{activeSticker.kind === 'emoji' ? activeSticker.content : <img src={activeSticker.content} alt={activeSticker.name} />}</div>}</div></section>
+      <section className="editor-stage"><div className="preview-stack"><PreviewCanvas media={videoTrackVisible && visualMedia ? { id: visualMedia.id, src: visualMedia.url, type: visualMedia.kind === 'image' ? 'image' : 'video', name: visualMedia.name, duration: visualMedia.duration } : null} currentTime={state.currentTime} isPlaying={isPlaying} onPlayingChange={setIsPlaying} onTimeChange={time => updateEphemeral({ currentTime: time })} volume={previewVolume} muted={previewMuted} onMutedChange={togglePreviewMuted} playbackRate={previewSpeed} effectStyle={effectStyle} />{activeCaptions.length > 0 && !hasActiveTextAnim && <div className="live-caption-layer" aria-label="当前字幕">{activeCaptions.map(cue => <span key={cue.id}>{cue.text}</span>)}</div>}{(hasActiveTextAnim || inspectorState?.type === 'text') && animatedCaptionText && <div className="live-text-animation" style={{ ...(hasActiveTextAnim ? textAnimationStyle(state.textAnimation, previewTextElapsed) : {}), color: inspectorState?.text?.color, fontSize: inspectorState?.text?.fontSize, fontFamily: inspectorState?.text?.fontFamily, fontWeight: inspectorState?.text?.bold ? 700 : 400, fontStyle: inspectorState?.text?.italic ? 'italic' : 'normal', textAlign: inspectorState?.text?.align }}>{hasActiveTextAnim && state.textAnimation.preset === 'char-stagger' ? [...animatedCaptionText].map((character, index) => <span key={`${character}-${index}`} style={textAnimationCharacterStyle(state.textAnimation, previewTextElapsed, index, animatedCaptionText.length)}>{character}</span>) : (hasActiveTextAnim ? textAnimationText(animatedCaptionText, state.textAnimation, previewTextElapsed).text : animatedCaptionText)}</div>}{activeSticker && <div className="live-sticker-layer" style={stickerStyle}>{activeSticker.kind === 'emoji' ? activeSticker.content : <img src={activeSticker.content} alt={activeSticker.name} />}</div>}</div></section>
       <aside className="inspector"><InspectorPanel selectedType={inspectorState?.type || (selectedClip ? 'video' : 'video')} value={inspectorState} onChange={updateInspector} onReset={() => { setInspector(undefined); update({ inspector: undefined, clipInspectors: state.selectedClipId ? { ...(state.clipInspectors || {}), [state.selectedClipId]: inspectorForKind(state.tracks.find(t => t.clips.some(c => c.id === state.selectedClipId))?.kind || 'video', selectedClip?.name) } : state.clipInspectors }, '重置属性') }} /></aside>
     </section>
     <section className="timeline-area"><Timeline tracks={state.tracks} duration={duration} currentTime={state.currentTime} selectedClipId={state.selectedClipId} onCurrentTimeChange={time => updateEphemeral({ currentTime: time })} onClipSelect={(clip, track) => { const matchedMedia = media.find(item => item.name === clip.name); if (matchedMedia) { selectedMediaIdRef.current = matchedMedia.id; setSelectedMedia(matchedMedia) } const preserved = state.clipInspectors?.[clip.id] || (clip.id === state.selectedClipId ? inspectorState : undefined); const fallbackKind = matchedMedia?.kind === 'image' ? 'image' : undefined; const nextInspector = preserved || { ...inspectorForKind(track.kind, clip.name), ...(fallbackKind ? { type: fallbackKind } : {}), muted: !!clip.muted }; setInspector(nextInspector); update({ selectedClipId: clip.id, inspector: nextInspector, clipInspectors: { ...(state.clipInspectors || {}), [clip.id]: nextInspector } }, '选择片段') }} onClipChange={updateClip} onTrackToggle={toggleTrack} /></section>
-    <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} source={videoTrackVisible && selectedMedia && selectedMedia.kind !== 'audio' ? { src: selectedMedia.url, type: selectedMedia.kind === 'image' ? 'image' : 'video', width: selectedMedia.width, height: selectedMedia.height, duration: selectedMedia.duration, filter: exportFilter, volume: previewVolume, muted: previewMuted, speed: previewSpeed, fadeIn: state.audio.fadeIn, fadeOut: state.audio.fadeOut, audioSrc: audioMedia?.url, audioDuration: audioMedia?.duration, audioVolume: state.audio.volume, audioMuted: state.audio.muted || !!audioTrack?.muted, audioSpeed: state.audio.speed, audioFadeIn: state.audio.fadeIn, audioFadeOut: state.audio.fadeOut } : null} duration={duration} projectName={state.projectName} getTransform={exportTransformAt} renderFrame={renderExportFrame} />
+    {audioMedia?.url && <audio ref={bgmAudioRef} src={audioMedia.url} preload="auto" hidden onTimeUpdate={() => { if (!visualMedia || !videoTrackVisible) { const bgm = bgmAudioRef.current; if (bgm && !bgm.paused) updateEphemeral({ currentTime: (audioClip?.start ?? 0) + bgm.currentTime }) } }} onEnded={() => { if (!visualMedia || !videoTrackVisible) setIsPlaying(false) }} />}
+    <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} source={videoTrackVisible && visualMedia ? { src: visualMedia.url, type: visualMedia.kind === 'image' ? 'image' : 'video', width: visualMedia.width, height: visualMedia.height, duration: visualMedia.duration, filter: exportFilter, volume: previewVolume, muted: videoMuted, speed: previewSpeed, fadeIn: state.audio.fadeIn, fadeOut: state.audio.fadeOut, audioSrc: audioMedia?.url, audioDuration: audioMedia?.duration, audioVolume: bgmVolume, audioMuted: bgmMuted, audioSpeed: state.audio.speed, audioFadeIn: state.audio.fadeIn, audioFadeOut: state.audio.fadeOut } : null} duration={duration} projectName={state.projectName} getTransform={exportTransformAt} renderFrame={renderExportFrame} />
   </main>
 }
 

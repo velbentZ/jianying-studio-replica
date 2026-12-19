@@ -183,11 +183,30 @@ export function useVideoExporter({ source, duration, volume, muted, speed, fadeI
       paint(0)
       recorder.start(250)
       const startedAt = performance.now()
+      const frameIntervalMs = Math.max(16, Math.round(1000 / Math.max(1, active.fps)))
       await new Promise<void>((resolve, reject) => {
-        const draw = (now: number) => {
-          try { const elapsed = Math.max(0, (now - startedAt) / 1000); if (cancelRef.current) { resolve(); return }; if (elapsed >= total) { paint(total); resolve(); return }; paint(elapsed); setProgress(Math.min(99, Math.round(elapsed / total * 100))); requestAnimationFrame(draw) } catch (cause) { reject(cause) }
+        let rafId = 0
+        let timerId = 0
+        const scheduleNext = () => {
+          if (typeof document !== 'undefined' && document.hidden) {
+            timerId = window.setTimeout(() => draw(performance.now()), frameIntervalMs)
+          } else {
+            rafId = requestAnimationFrame(draw)
+          }
         }
-        requestAnimationFrame(draw)
+        const draw = (now: number) => {
+          try {
+            const elapsed = Math.max(0, (now - startedAt) / 1000)
+            if (cancelRef.current) { cancelAnimationFrame(rafId); window.clearTimeout(timerId); resolve(); return }
+            if (elapsed >= total) { paint(total); cancelAnimationFrame(rafId); window.clearTimeout(timerId); resolve(); return }
+            paint(elapsed)
+            setProgress(Math.min(99, Math.round(elapsed / total * 100)))
+            scheduleNext()
+          } catch (cause) {
+            cancelAnimationFrame(rafId); window.clearTimeout(timerId); reject(cause)
+          }
+        }
+        scheduleNext()
       })
       if (recorder.state !== 'inactive') recorder.stop()
       if (cancelRef.current) { setStatus('idle'); setProgress(0); return null }

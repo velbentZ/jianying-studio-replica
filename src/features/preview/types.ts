@@ -20,6 +20,7 @@ export interface PreviewCanvasProps {
   className?: string;
   autoPlay?: boolean;
   isPlaying?: boolean;
+  onPlayingChange?: (playing: boolean) => void;
   muted?: boolean;
   onMutedChange?: (muted: boolean) => void;
   volume?: number;

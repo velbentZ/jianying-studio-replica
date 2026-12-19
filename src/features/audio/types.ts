@@ -13,5 +13,7 @@ export interface AudioWaveformProps {
   value?: Partial<AudioMixState>
   onChange?: (state: AudioMixState) => void
   onSeek?: (time: number) => void
+  isPlaying?: boolean
+  onPlayingChange?: (playing: boolean) => void
   className?: string
 }

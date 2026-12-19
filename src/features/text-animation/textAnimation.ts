@@ -21,6 +21,7 @@ export function textAnimationStyle(state: TextAnimationState = defaultTextAnimat
   const progress = textAnimationProgress(state, elapsed)
   const amount = Math.max(0, Math.min(100, state.intensity)) / 100
   if (!state.enabled || state.preset === 'none') return {}
+  if (state.preset === 'char-stagger') return {}
   if (state.preset === 'fade-in') return { opacity: progress }
   if (state.preset === 'bounce') return { opacity: progress, transform: `translateY(${(1 - progress) * 48 * amount}px)` }
   if (state.preset === 'zoom-in') return { opacity: progress, transform: `scale(${Math.max(.01, .72 + progress * .28 * amount)})` }
@@ -39,5 +40,5 @@ export function textAnimationCharacterStyle(state: TextAnimationState, elapsed: 
   if (state.preset !== 'char-stagger') return textAnimationStyle(state, elapsed)
   const stagger = total > 1 ? (index / (total - 1)) * .45 : 0
   const local = ease((progress - stagger) / .55, state.easing)
-  return { display: 'inline-block', opacity: local, transform: `translateY(${(1 - local) * 30}px)`, transition: 'none' }
+  return { display: 'inline-block', whiteSpace: 'pre', opacity: local, transform: `translateY(${(1 - local) * 30}px)`, transition: 'none' }
 }

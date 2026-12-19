@@ -199,7 +199,13 @@ export function useEditorShortcuts<T extends ProjectState>(history: CommandHisto
       const modifier = event.metaKey || event.ctrlKey
       if (!modifier || event.altKey) return
       const target = event.target
-      if (target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
+      if (target instanceof HTMLElement) {
+        if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return
+        if (target instanceof HTMLInputElement) {
+          const type = (target.type || 'text').toLowerCase()
+          if (!['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color'].includes(type)) return
+        }
+      }
       const key = event.key.toLowerCase()
       if (key === 'z') {
         event.preventDefault()

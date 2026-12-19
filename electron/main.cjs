@@ -12,7 +12,7 @@ function sendMenuAction(action) {
 async function sendHistoryAction(action) {
   if (!mainWindow || mainWindow.isDestroyed()) return
   try {
-    const editingText = await mainWindow.webContents.executeJavaScript(`(() => { const element = document.activeElement; return Boolean(element && (element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA')); })()`, true)
+    const editingText = await mainWindow.webContents.executeJavaScript(`(() => { const element = document.activeElement; if (!element) return false; if (element.isContentEditable || element.tagName === 'TEXTAREA') return true; if (element.tagName === 'INPUT') { const type = String(element.type || 'text').toLowerCase(); return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color'].includes(type); } return false; })()`, true)
     if (editingText) {
       await mainWindow.webContents.executeJavaScript(`document.execCommand(${JSON.stringify(action)})`, true)
       return
